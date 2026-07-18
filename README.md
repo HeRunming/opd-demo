@@ -19,10 +19,19 @@ system overhead `h_max = R_total/(1−R_total)` (Gate3).
 
 | Gate | Question | Status |
 |---|---|---|
-| 0 | How much batch-grad variance is *within-prompt* (the coupling ceiling)? | ✅ **GO** — see `RESULTS.md` |
-| 1 | How much of that ceiling can an exact-marginal oracle reach, above a cheap generic baseline? | in progress |
-| 2 | How much is recoverable from *online-observable* info? | todo |
-| 3 | Does the gain pay for the coupled-generation overhead? | todo |
+| 0 | How much batch-grad variance is *within-prompt* (the coupling ceiling)? | ✅ **GO** — `C_within`≈0.81 @B=8 |
+| 1 | How much of that ceiling can an exact-marginal oracle reach, above a cheap generic baseline? | 🛑 **No-Go for OT** — see `RESULTS_GATE1.md` |
+| 2 | How much is recoverable from *online-observable* info? | skipped (oracle already fails) |
+| 3 | Does the gain pay for the coupled-generation overhead? | skipped |
+
+## Bottom line
+**Gate 0 passes** (problem exists: ~97% of gradient variance is within-prompt), **but
+Gate 1 kills the full OT direction.** The gradient-aware oracle — the theoretical ceiling
+— beats a nearly-free rank-1 scalar antithetic by only ~4 within-prompt points (below the
+pre-registered 5-pt bar), on a low-rank (~3–4 dim) geometry that lacks the antithetic
+symmetry OT would exploit. Sketch fidelity verified (Spearman 0.96; sketch if anything
+*over*-states the oracle). At most a weak "Conditional Go" for an almost-free scalar
+antithetic sampler (~7% total reduction at B=8, shrinking as the student distills).
 
 ## Key files
 - `GO_NOGO_PLAN.md` — corrected 4-gate plan (product formula, de-biasing, real B, bias/var split, baselines-on, checkpoint axis; QuasiMoTTo demoted to a defined Sobol-antithetic baseline).
