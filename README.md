@@ -64,16 +64,18 @@ allocation: does distributing rollouts across prompts / horizons beat uniform OP
 
 | Gate | Question | Status |
 |---|---|---|
-| P | Prompt-level rollout allocation (`n_j∝√(V_j/c_j)`) | 🛑 weak — `RESULTS_GATEP.md` |
-| M | Multilevel (MLMC) horizon estimator | 🛑 No-Go — `RESULTS_HORIZON.md` |
-| H | Horizon truncation | ⚠️ not decidable by gradient fidelity — needs real training |
+| P | Prompt-level rollout allocation (`n_j∝√(V_j/c_j)`) | 🛑 likely weak No-Go — `RESULTS_GATEP.md` |
+| M | Multilevel (MLMC) horizon estimator | ⚠️ **critical region E_comp≈0.84–1.0 — undecided** (`RESULTS_HORIZON.md`) |
+| H | Horizon truncation | ⚠️ high fidelity-E_comp but not a training criterion — needs real training |
 
-- **Prompt allocation:** max MSE reduction is a pure function of the gradient-variance CV;
-  measured CV≈0.4–0.6 ⇒ analytic ceiling **~5–7%** (oracle ~10%, proxies fail online).
-- **Multilevel OPD:** honest common-basis comparison gives **E_comp≈0.09–0.12** (≈10×
-  *worse* than uniform-full). The full-horizon RTG gradient is **tail-dominated** (96% of
-  increment-variance at H≥256), so staying unbiased forces sampling the high-variance tail;
-  biased truncation (drop the tail) beats it. Clean negative — explains why short-horizon
-  OPD works (ESR/Prune-OPD).
-- **Horizon truncation** is the only survivor but is existing POPD/TOPD/Prune-OPD territory
-  and can only be validated by real short-training accuracy, not gradient MSE.
+- **Prompt allocation:** measured empirical oracle ~4–10% (depends on ckpt/estimator),
+  feasible cost-aware often *worse* than uniform, proxy recovery mostly negative → likely
+  weak No-Go (a flat-baseline + multi-split tightening is still pending).
+- **Multilevel OPD:** after fixing a **factor-P²** normalization bug (which had wrongly
+  produced "E_comp≈0.1, clean No-Go" — **retracted**), plus using the correct full-horizon
+  cost model and exclusive-future RTG, independent-level MLMC lands at **E_comp≈0.84 (init)
+  / 1.00 (mid)** — a critical region, neither Go nor clean No-Go. A correctly-derived
+  nested-continuation estimator is not yet modeled.
+- **Horizon truncation** scores high fidelity-E_comp (~6–7) but only measures closeness to
+  the *full-horizon* gradient, which may itself be a poor target — decidable only by real
+  short-training accuracy (POPD/TOPD/Prune-OPD territory).

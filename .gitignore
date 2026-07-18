@@ -14,3 +14,5 @@ c4_*.log
 gateH_out/*.npz
 gateE_out/*.npz
 c5_*.log
+gateH2_out/*.npz
+c5b_*.log

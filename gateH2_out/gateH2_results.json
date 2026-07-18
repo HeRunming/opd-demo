@@ -1,0 +1,20 @@
+{
+  "init": {
+    "P": 24,
+    "MSE_full": 25386386.5324393,
+    "MLMC_E_comp_fullcost": 0.842314211695454,
+    "MLMC_E_comp_incrcost": 2.399866794089537,
+    "best_trunc_H": 64,
+    "trunc_E_comp": 7.293983634710328,
+    "tail_frac_exclusiveRTG": 0.8174067528085615
+  },
+  "mid": {
+    "P": 24,
+    "MSE_full": 3078308.710424939,
+    "MLMC_E_comp_fullcost": 1.0018712054211554,
+    "MLMC_E_comp_incrcost": 2.8672888041065283,
+    "best_trunc_H": 128,
+    "trunc_E_comp": 5.858165214753635,
+    "tail_frac_exclusiveRTG": 0.9602769950848931
+  }
+}

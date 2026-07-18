@@ -101,8 +101,12 @@ for pi in my:
             h=min(Hh,T); reached[j,li]=h
             ct_h=ct[:h]; logpi_h=logpi[:h]
             with torch.no_grad():
-                cd=ct_h.detach().cpu().numpy(); G=np.cumsum(cd[::-1])[::-1].copy()   # RTG truncated at h
-                Gt=torch.tensor(G,device=dev,dtype=torch.float32)
+                cd=ct_h.detach().cpu().numpy()
+                # EXCLUSIVE-future return-to-go: G_t^+ = sum_{k>t} c_k (y_t cannot affect c_t,
+                # which is fixed by prefix h_t). Removes a zero-mean variance-inflating self term.
+                Gincl=np.cumsum(cd[::-1])[::-1]            # sum_{k>=t}
+                Gplus=(Gincl - cd).copy()                 # sum_{k>t}
+                Gt=torch.tensor(Gplus,device=dev,dtype=torch.float32)
             # local part: grad sum c_t
             student.zero_grad(set_to_none=True); ct_h.sum().backward(retain_graph=True)
             gloc=gvec(); Zloc[j,li]=sketch(gloc).cpu().numpy()
