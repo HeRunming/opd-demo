@@ -57,3 +57,23 @@ student Qwen2.5-0.5B+LoRA, teacher Qwen2.5-1.5B-Instruct, 64 GSM8K prompts × 32
 **~97% of gradient variance is within-prompt.** `C_within` = 0.94 (B=2) / 0.81 (B=8) /
 0.67 (B=16) — clears the 30% go-line at every B. The problem exists; risk now shifts to
 Gate 1's *incremental-over-generic* test.
+
+## Follow-up direction: resource allocation (prompt / rollout / horizon)
+After the coupling No-Go, the project pivoted (`new_goal.md`) to budget-constrained
+allocation: does distributing rollouts across prompts / horizons beat uniform OPD?
+
+| Gate | Question | Status |
+|---|---|---|
+| P | Prompt-level rollout allocation (`n_j∝√(V_j/c_j)`) | 🛑 weak — `RESULTS_GATEP.md` |
+| M | Multilevel (MLMC) horizon estimator | 🛑 No-Go — `RESULTS_HORIZON.md` |
+| H | Horizon truncation | ⚠️ not decidable by gradient fidelity — needs real training |
+
+- **Prompt allocation:** max MSE reduction is a pure function of the gradient-variance CV;
+  measured CV≈0.4–0.6 ⇒ analytic ceiling **~5–7%** (oracle ~10%, proxies fail online).
+- **Multilevel OPD:** honest common-basis comparison gives **E_comp≈0.09–0.12** (≈10×
+  *worse* than uniform-full). The full-horizon RTG gradient is **tail-dominated** (96% of
+  increment-variance at H≥256), so staying unbiased forces sampling the high-variance tail;
+  biased truncation (drop the tail) beats it. Clean negative — explains why short-horizon
+  OPD works (ESR/Prune-OPD).
+- **Horizon truncation** is the only survivor but is existing POPD/TOPD/Prune-OPD territory
+  and can only be validated by real short-training accuracy, not gradient MSE.

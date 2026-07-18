@@ -11,3 +11,6 @@ c1_train.log
 c2_*.log
 gateE_out/*.npz
 c4_*.log
+gateH_out/*.npz
+gateE_out/*.npz
+c5_*.log

@@ -1,0 +1,142 @@
+{
+  "init_rtg": {
+    "P": 16,
+    "C_base": 29896.5,
+    "budget_check": {
+      "uniform": 1.0186873881558043,
+      "variance_only": 0.9850045155787467,
+      "cost_aware": 0.998327563427157,
+      "oracle": 0.9968411854230428,
+      "proxy_pilot2": 1.004197815797836,
+      "proxy_pilot4": 1.0009261117522117,
+      "proxy_kl": 1.0086611309016105,
+      "proxy_length": 1.0
+    },
+    "R": {
+      "uniform": 0.0,
+      "variance_only": -0.24666232405023214,
+      "cost_aware": -0.06562707057287676,
+      "oracle": 0.03680350427973467,
+      "proxy_pilot2": -0.5651621254211909,
+      "proxy_pilot4": -0.24085064583239868,
+      "proxy_kl": -0.009133480870575639,
+      "proxy_length": -0.02528483815656757
+    },
+    "recovery": {
+      "cost_aware": -1.783174506266062,
+      "proxy_pilot2": -15.356204157232666,
+      "proxy_pilot4": -6.5442313319337915,
+      "proxy_kl": -0.24816878309071502,
+      "proxy_length": -0.687022571665558
+    },
+    "V_heterogeneity": {
+      "cv": 0.48865163510116505,
+      "ratio_max_min": 6.155466989017178
+    }
+  },
+  "init_value": {
+    "P": 16,
+    "C_base": 30143.0,
+    "budget_check": {
+      "uniform": 1.0019780711939754,
+      "variance_only": 1.0010864877417642,
+      "cost_aware": 1.0013228610290947,
+      "oracle": 1.015795541253359,
+      "proxy_pilot2": 1.0037487973990644,
+      "proxy_pilot4": 1.0038566167932854,
+      "proxy_kl": 0.9908602328898916,
+      "proxy_length": 1.0
+    },
+    "R": {
+      "uniform": 0.0,
+      "variance_only": -0.19149989941673118,
+      "cost_aware": -0.05000786464952811,
+      "oracle": 0.09325993440608715,
+      "proxy_pilot2": -0.4193407356027108,
+      "proxy_pilot4": -0.11804276840962769,
+      "proxy_kl": -0.016295800610570454,
+      "proxy_length": -0.023243953115330562
+    },
+    "recovery": {
+      "cost_aware": -0.5362202425725072,
+      "proxy_pilot2": -4.496472555693114,
+      "proxy_pilot4": -1.2657393462837667,
+      "proxy_kl": -0.1747352784917561,
+      "proxy_length": -0.24923836010990494
+    },
+    "V_heterogeneity": {
+      "cv": 0.5956981952247389,
+      "ratio_max_min": 12.276912913972915
+    }
+  },
+  "mid_rtg": {
+    "P": 16,
+    "C_base": 40905.0,
+    "budget_check": {
+      "uniform": 1.0,
+      "variance_only": 1.0150928981787068,
+      "cost_aware": 1.0075021391027992,
+      "oracle": 1.0075388094364992,
+      "proxy_pilot2": 1.0073585136291408,
+      "proxy_pilot4": 1.007483803935949,
+      "proxy_kl": 0.9842470358146925,
+      "proxy_length": 1.0
+    },
+    "R": {
+      "uniform": 0.0,
+      "variance_only": -0.004760302237340586,
+      "cost_aware": 0.0888410943093112,
+      "oracle": 0.10257782637722246,
+      "proxy_pilot2": -0.11188263115289687,
+      "proxy_pilot4": 0.06954858111152318,
+      "proxy_kl": 0.04457531078434873,
+      "proxy_length": 0.0
+    },
+    "recovery": {
+      "cost_aware": 0.8660847811553786,
+      "proxy_pilot2": -1.0907097089526605,
+      "proxy_pilot4": 0.6780079435078232,
+      "proxy_kl": 0.4345511340864865,
+      "proxy_length": 0.0
+    },
+    "V_heterogeneity": {
+      "cv": 0.6102681371436188,
+      "ratio_max_min": 11.73672715218679
+    }
+  },
+  "mid_value": {
+    "P": 16,
+    "C_base": 40898.0,
+    "budget_check": {
+      "uniform": 1.0,
+      "variance_only": 1.0079007530930608,
+      "cost_aware": 0.9999847180791237,
+      "oracle": 1.0157220401975646,
+      "proxy_pilot2": 1.0158198444911732,
+      "proxy_pilot4": 1.0233293804098,
+      "proxy_kl": 0.9920686830651866,
+      "proxy_length": 1.0
+    },
+    "R": {
+      "uniform": 0.0,
+      "variance_only": -0.18146331867107413,
+      "cost_aware": -0.03965911056063143,
+      "oracle": 0.04773834084609818,
+      "proxy_pilot2": -0.1919316389498964,
+      "proxy_pilot4": -0.09707743245495437,
+      "proxy_kl": -0.029223834843193908,
+      "proxy_length": 0.0
+    },
+    "recovery": {
+      "cost_aware": -0.8307601365637518,
+      "proxy_pilot2": -4.02049245005514,
+      "proxy_pilot4": -2.0335317636597123,
+      "proxy_kl": -0.6121669568996431,
+      "proxy_length": 0.0
+    },
+    "V_heterogeneity": {
+      "cv": 0.39586111708775024,
+      "ratio_max_min": 3.5666285232356536
+    }
+  }
+}

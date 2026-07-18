@@ -1,0 +1,22 @@
+{
+  "init": {
+    "P": 24,
+    "mse_full": 28561116.27831536,
+    "best_trunc_H": 64,
+    "mse_trunc": 83267196.91587545,
+    "mse_ml": 325288415.31880385,
+    "E_comp_trunc": 0.3430056172921319,
+    "E_comp_multilevel": 0.08780243910722614,
+    "multilevel_over_trunc": 0.25597959532087294
+  },
+  "mid": {
+    "P": 24,
+    "mse_full": 3309689.884033539,
+    "best_trunc_H": 128,
+    "mse_trunc": 9068838.692470277,
+    "mse_ml": 28038769.64979537,
+    "E_comp_trunc": 0.36495189695914715,
+    "E_comp_multilevel": 0.11803976869782849,
+    "multilevel_over_trunc": 0.3234392523545149
+  }
+}
