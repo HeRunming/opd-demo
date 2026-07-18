@@ -1,0 +1,128 @@
+{
+  "P": 64,
+  "Bg": 32,
+  "d": 512,
+  "note": "raw exact-marginal, no isotropic subtraction",
+  "N=8": {
+    "full_oracle_crosspool": {
+      "macro": 0.22995597938200435,
+      "weighted": 0.20577629246839657,
+      "weighted_CI": [
+        0.1894780051988286,
+        0.2281575868106197
+      ]
+    },
+    "full_oracle_selfpool": {
+      "macro": 0.246096889543222,
+      "weighted": 0.21583868055144717
+    },
+    "rank1_gradoracle_topPC": {
+      "macro": 0.21896414073779352,
+      "weighted": 0.20118571436842725
+    },
+    "observable_length": {
+      "macro": 0.16775871904127876,
+      "weighted": 0.16873195255035434
+    },
+    "observable_correct": {
+      "macro": 0.1472843992940388,
+      "weighted": 0.1461104479682308
+    }
+  },
+  "N=16": {
+    "full_oracle_crosspool": {
+      "macro": 0.17173887217602385,
+      "weighted": 0.14394013339858192,
+      "weighted_CI": [
+        0.12587745934948366,
+        0.17079243261617488
+      ]
+    },
+    "full_oracle_selfpool": {
+      "macro": 0.18485134378196516,
+      "weighted": 0.15220823786335913
+    },
+    "rank1_gradoracle_topPC": {
+      "macro": 0.15003708879785746,
+      "weighted": 0.13281409175091385
+    },
+    "observable_length": {
+      "macro": 0.09036479314050114,
+      "weighted": 0.0960595665809113
+    },
+    "observable_correct": {
+      "macro": 0.0675062026740037,
+      "weighted": 0.0653570598263633
+    }
+  },
+  "N=24": {
+    "full_oracle_crosspool": {
+      "macro": 0.1560314005917255,
+      "weighted": 0.12298940576443096,
+      "weighted_CI": [
+        0.10331315285109427,
+        0.14928720348058014
+      ]
+    },
+    "full_oracle_selfpool": {
+      "macro": 0.16767788552775179,
+      "weighted": 0.13033995977479862
+    },
+    "rank1_gradoracle_topPC": {
+      "macro": 0.12992196073690232,
+      "weighted": 0.10908204102852759
+    },
+    "observable_length": {
+      "macro": 0.06776822475676755,
+      "weighted": 0.07251753864186605
+    },
+    "observable_correct": {
+      "macro": 0.04391169462739577,
+      "weighted": 0.04369297297235808
+    }
+  },
+  "N=32": {
+    "full_oracle_crosspool": {
+      "macro": 0.15001870268379364,
+      "weighted": 0.1139677628375605,
+      "weighted_CI": [
+        0.09264084021653213,
+        0.14363258196838752
+      ]
+    },
+    "full_oracle_selfpool": {
+      "macro": 0.16066707403043134,
+      "weighted": 0.12044656558458988
+    },
+    "rank1_gradoracle_topPC": {
+      "macro": 0.12074021029390547,
+      "weighted": 0.09862150419441162
+    },
+    "observable_length": {
+      "macro": 0.05776056466007132,
+      "weighted": 0.06162441011237185
+    },
+    "observable_correct": {
+      "macro": 0.03369907288346781,
+      "weighted": 0.0318376296653442
+    }
+  },
+  "B8_multiway": {
+    "multiway_weighted_R_N32": 0.4702990235916259,
+    "multiway_macro_R_N32": 0.5036737524084541,
+    "multiway_weighted_CI_N32": [
+      0.4268957150173662,
+      0.5357353840420209
+    ],
+    "fourpairs_weighted_R_N32": 0.0766836503433671,
+    "multiway_R_vs_N": {
+      "12": 0.7362339647395093,
+      "16": 0.6705814845256988,
+      "24": 0.5271553640995025,
+      "32": 0.4696049643883551
+    },
+    "multiway_R_Ninf_extrap": 0.31186840257344084,
+    "multiway_null_isotropic_N32": 0.39717584949368734,
+    "multiway_null_covmatch_N32": 0.9409187525994804
+  }
+}

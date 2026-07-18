@@ -20,18 +20,25 @@ system overhead `h_max = R_total/(1−R_total)` (Gate3).
 | Gate | Question | Status |
 |---|---|---|
 | 0 | How much batch-grad variance is *within-prompt* (the coupling ceiling)? | ✅ **GO** — `C_within`≈0.81 @B=8 |
-| 1 | How much of that ceiling can an exact-marginal oracle reach, above a cheap generic baseline? | 🛑 **No-Go for OT** — see `RESULTS_GATE1.md` |
-| 2 | How much is recoverable from *online-observable* info? | skipped (oracle already fails) |
-| 3 | Does the gain pay for the coupled-generation overhead? | skipped |
+| 1 | How much of that ceiling can an exact-marginal oracle reach, above a cheap generic baseline? | ⚠️ **Engineering No-Go / Scientific PROVISIONAL No-Go** — `RESULTS_GATE1.md` |
+| 2 | How much is recoverable from *online-observable* info? | deferred to audit step D |
+| 3 | Does the gain pay for the coupled-generation overhead? | deferred |
 
 ## Bottom line
-**Gate 0 passes** (problem exists: ~97% of gradient variance is within-prompt), **but
-Gate 1 kills the full OT direction.** The gradient-aware oracle — the theoretical ceiling
-— beats a nearly-free rank-1 scalar antithetic by only ~4 within-prompt points (below the
-pre-registered 5-pt bar), on a low-rank (~3–4 dim) geometry that lacks the antithetic
-symmetry OT would exploit. Sketch fidelity verified (Spearman 0.96; sketch if anything
-*over*-states the oracle). At most a weak "Conditional Go" for an almost-free scalar
-antithetic sampler (~7% total reduction at B=8, shrinking as the student distills).
+**Gate 0 passes** (~97% of gradient variance is within-prompt). **Gate 1 makes the full
+per-token / sequential OT path an engineering No-Go** on ceiling arithmetic:
+`C_within(0.81) × pairwise oracle (~0.11–0.13) ≈ 9–10.5%` total, × any online recovery
+(<1) leaves ~5% overhead budget — too little for per-token Sinkhorn + paired-rollout sync.
+
+An external review (`advice.md`) corrected two real errors in my first pass: (1) the
+"cheap" top-PC baseline is actually a *rank-1 offline gradient oracle* (not free), so the
+oracle's edge over *genuinely observable* signals is ~5–10 pts, not 4; (2) the
+isotropic-null subtraction was invalid and is dropped. A B=8 **multiway** test (the
+review's key hypothesis) gives an eye-catching R=0.47 but this is mostly finite-sample
+overfitting — pure-noise balances to 0.40 at N=32, and the real value decays to ~0.31
+extrapolated. So the scientific verdict is **provisional** No-Go pending a small audit on
+the *correct* vOPD estimator with N=128 rollouts and a mid-training checkpoint (steps C+D
+in `RESULTS_GATE1.md`).
 
 ## Key files
 - `GO_NOGO_PLAN.md` — corrected 4-gate plan (product formula, de-biasing, real B, bias/var split, baselines-on, checkpoint axis; QuasiMoTTo demoted to a defined Sobol-antithetic baseline).

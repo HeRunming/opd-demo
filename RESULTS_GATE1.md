@@ -1,81 +1,135 @@
-# Gate 1 Results — Trajectory Oracle Coupling Gap (DECISIVE)
+# Gate 1 — CORRECTED after review (advice.md)
 
-**Run:** 2026-07-18. `gate1_oracle_coupling.py` (offline, reuses `gate0_out/grads.npz`)
-+ `gate1_sketch_fidelity.py` (full-gradient control on GPU).
-All R are **within-prompt** variance reduction for B=2 exact-marginal coupling.
+**This supersedes the earlier "decisive No-Go" framing.** An external review
+(`advice.md`) caught two real analysis errors of mine plus several
+under-specifications. I accept them. Corrected status:
 
-## Headline numbers (N→∞ extrapolated, 1/N linear fit)
+> **Engineering: No-Go on full per-token / sequential Sinkhorn.**
+> **Scientific: PROVISIONAL No-Go** — pending the actual-vOPD-estimator + N=128 +
+> mid-checkpoint audit (steps C/D below). Not yet a formal kill of the whole
+> gradient-coupling / MMOT idea.
 
-| method (within-prompt R, B=2) | N=8 | N=16 | N=32 | N→∞ |
-|---|---:|---:|---:|---:|
-| **gradient oracle** (Hungarian, full geometry) | 0.265 | 0.200 | 0.161 | **0.128** |
-| **top-PC scalar antithetic** (rank-1, ~free) | 0.231 | 0.157 | 0.121 | **0.084** |
-| grad-norm antithetic | 0.165 | 0.102 | 0.073 | 0.042 |
-| length antithetic (non-grad generic) | 0.161 | 0.090 | 0.057 | — |
-| random permutation | ~0 | ~0 | ~0 | ~0 |
-| isotropic-null oracle (finite-sample floor) | 0.200 | 0.138 | 0.118 | — |
-| **incremental: oracle − top-PC** | 0.029 | 0.040 | 0.039 | **0.044** |
+Audit script: `gate1_audit.py` (CPU, raw exact-marginal, no isotropic subtraction,
+macro + variance-weighted, 50× repeated subsampling, cross-pool matching, B=8 multiway
+with nulls). Sketch fidelity still holds (`sketch_fidelity.json`, Spearman 0.96).
 
-Effective dimension of the within-prompt gradient covariance (participation ratio):
-**median ≈ 3–4.** The couplable geometry is essentially low-rank.
+---
 
-## Three findings that make this decisive
+## What I got WRONG (accepted)
 
-1. **The gradient-aware oracle beats a nearly-free rank-1 scalar antithetic by only ~4
-   points** (within-prompt), and this incremental is stable across N=8/16/32. Because
-   both methods absorb the same finite-sample optimism at equal N, the incremental is
-   the finite-sample-*fair* quantity — and it sits **below the 5-point bar** that
-   `init.md` pre-registered as the No-Go line ("gradient-aware info has no unique value").
+1. **top-PC is NOT a "nearly-free online baseline."** It does SVD on the *realized*
+   rollout gradients and pairs by the 1st-PC projection — information unavailable before
+   generation. It is a **rank-1 offline gradient oracle**. So "oracle beats cheap baseline
+   by only 4 pts" was wrong. Against a *genuinely observable* baseline (rollout length),
+   the full oracle leads by **~10 pts** (weighted N=32: 0.114 vs 0.062), not 4.
 
-2. **The geometry is low-rank (eff-dim ~3–4).** A single principal component captures
-   most of the couplable variance, so the high-dimensional optimal-transport machinery
-   has almost nothing extra to exploit over cheap scalar ordering. This is a mechanistic
-   reason, not just a number.
+2. **The isotropic-null subtraction is mathematically invalid.** For X~N(0,Σ), Y=−X is a
+   legal exact-marginal coupling with (X+Y)/2=0 ⇒ population pairwise reduction is 100%,
+   not 0. The small empirical null reduction is slow finite-sample convergence, not a
+   "spurious floor" to subtract. `R_oracle_debiased` is dropped. (My headline 0.128 used
+   raw extrapolation, not this subtraction, so the negative signal survives — but the
+   "multiple mutually-confirming evidence, hard conclusion" wording does not.)
 
-3. **The covariance-matched Gaussian null reduces by ~0.67 — far MORE than the real
-   oracle's 0.16.** Interpretation: a Gaussian is symmetric, so antithetic coupling
-   (x ↔ −x) can nearly zero its variance. Real OPD gradients with the *same* covariance
-   achieve only a quarter of that ⇒ **they lack the antithetic symmetry coupling needs.**
-   The structure OT would exploit largely isn't there.
+3. **I measured the wrong estimator.** The code computes a sampled-prefix,
+   full-vocabulary **local reverse-KL semi-gradient** (next-token KL summed exactly over
+   vocab), not the pre-registered **vOPD residual gradient** (nor vanilla sampled-token
+   OPD). It has already integrated out next-token sampling noise and omits the
+   prefix-visitation score-function term. So this cannot be stated as "vOPD is
+   un-couplable."
 
-## Sketch fidelity — the one threat, ruled out
-`gate1_sketch_fidelity.py` dumped **full** LoRA gradients (8 prompts × 32 rollouts) and
-compared full-gradient oracle to sketched:
+4. **Only B=2 tested; macro-average instead of variance-weighted; single subsample per N;
+   no CI; eff-dim (3–4) grows with N so is finite-sample-biased downward.** All fixed
+   below except N>32 (needs new GPU data).
 
-- Spearman(pairwise inner products, full vs d=512) = **0.96** (bar: ≥0.9). d=256: 0.93.
-- Full-gradient oracle R = 0.141 vs sketched d=512 = 0.157 → **dR = −0.016**: the sketch
-  slightly *over*-states the oracle. So the modest oracle gap is **not** a sketching
-  artifact — the true gap is, if anything, marginally smaller. Conclusion holds.
+---
 
-## Verdict
+## Corrected numbers (raw exact-marginal, within-prompt, B=2)
 
-**No-Go on the full sequential / token-level OT direction.**
-The exact-marginal *gradient* oracle — the theoretical ceiling of any gradient-aware
-coupling — beats a trivially cheap rank-1 scalar antithetic by only ~4 within-prompt
-points, on a low-rank (~3-4 dim) geometry that lacks the symmetry OT exploits. There is
-no unique, high-dimensional coupling signal worth an OT solver, a paired-generation
-scheduler, or per-token Sinkhorn.
+Cross-pool Hungarian (splits N into two disjoint pools → removes the diagonal-forbidden
+without-replacement artifact). 50× repeated subsampling. Variance-weighted is primary.
 
-**At most a weak "Conditional Go" for an almost-free scalar antithetic sampler:**
-top-PC / scalar-score ordering gives ~8% within-prompt reduction. Folding in Gate 0
-(product rule) at B=8: total batch-gradient reduction ≈ `C_within(0.81) × 0.084 ≈ 7%`
-→ tolerable overhead `h_max ≈ 7%`. Only viable if the method is essentially free
-(reordering the sampling stream, no extra generation/scoring). Even then the payoff is
-small and **shrinks as the student distills** (Gate 0's C_within falls from 0.94→0.67
-as rollouts sharpen; a mid-training checkpoint will be worse).
+| N | full oracle (crosspool) weighted [95% CI] | rank-1 grad-oracle (topPC, offline) | observable: length | observable: correctness |
+|---:|---|---:|---:|---:|
+| 8  | 0.206 [0.189, 0.228] | 0.201 | 0.169 | 0.146 |
+| 16 | 0.144 [0.126, 0.171] | 0.133 | 0.096 | 0.065 |
+| 24 | 0.123 [0.103, 0.149] | 0.109 | 0.073 | 0.044 |
+| 32 | 0.114 [0.093, 0.144] | 0.099 | 0.062 | 0.032 |
 
-## Honest caveats
-- One task (GSM8K), one student (undistilled 0.5B), one teacher, B modeled analytically
-  from B_gen=32. The *undistilled* checkpoint is the **most favorable** case for coupling
-  (max rollout diversity); real training is worse, not better.
-- N→∞ extrapolation is linear-in-1/N and imperfect (the isotropic-null intercept doesn't
-  fully reach 0, indicating residual curvature) — but the **incremental-over-generic**
-  metric, which drives the decision, is robust to this because it's differenced at equal N.
-- This tests the *oracle* (offline, true gradients). Any *online* method (Gate 2) can only
-  do worse. Since the oracle itself already fails the incremental bar, running Gate 2/3
-  for the OT direction is not warranted.
+- Full oracle (weighted) declines with N and sits at **~11%** at N=32, CI straddling the
+  pre-registered 15% line. The cross-pool value is slightly below the old self-pool 0.12
+  (the artifact was real but small).
+- **Full oracle − observable-generic ≈ 5–10 pts** across N. This is the honest incremental
+  (both differenced at equal N). It is *not* below the 5-pt bar the way I claimed — the
+  observable baselines here are weak (only length/correctness were stored; log-prob, KL,
+  entropy, embedding were not computed — a genuine gap in the experiment).
 
-## Recommendation
-Stop the sequential-OT / token-coupling line. If pursuing anything, it's the near-free
-scalar antithetic sampler — but validate it delivers real training speedup at a distilled
-checkpoint before investing, since the ceiling is ~7% and falling. Gate 2/3 for OT: skip.
+## B=8 multiway — the review's key hypothesis, tested honestly
+
+| quantity (weighted R, B=8) | value |
+|---|---:|
+| multiway coordinate-descent, N=32 | **0.470** [0.429, 0.531] |
+| four independent pairs, N=32 | 0.077 |
+| multiway vs N=12/16/24/32 | 0.736 / 0.671 / 0.527 / 0.470 |
+| **multiway N→∞ extrapolation** | **0.312** |
+| multiway ISOTROPIC null (pure noise, N=32) | **0.397** |
+| multiway covariance-matched Gaussian null | 0.941 |
+
+**Interpretation — the 0.47 is mostly a finite-sample balancing artifact, not real
+joint mixability:** with 8 permutations optimized over only 32 samples, even *pure
+isotropic noise* balances to R=0.40. Real gradients reach 0.47, only ~7 pts above the
+pure-noise floor, and the real value decays monotonically with N (→0.31 extrapolated)
+while the null decays too. So the striking "0.47 ≫ pairwise 0.08" gap is dominated by
+degrees-of-freedom overfitting in the small pool.
+
+**But** (holding to the same discipline that broke my first conclusion): this is *not* a
+clean kill of multiway either. Extrapolated 0.31 with a shrinking-but-nonzero gap over
+the null means multiway *could* retain real value at large N. Only N=128 data settles it.
+
+---
+
+## Ceiling arithmetic (why engineering No-Go still holds)
+
+Even taking the corrected pairwise oracle at face value and combining with Gate 0 via the
+product rule:
+
+```
+C_within(B=8) 0.81  ×  pairwise oracle 0.11–0.13  ≈  9–10.5%   total batch-grad reduction
+```
+
+× any online proxy recovery (<1) ⇒ leaves ~5% budget for coupled-generation overhead.
+Per-token scoring + paired-rollout sync + Sinkhorn cannot fit in ~5%. **The full-OT
+engineering path is not economically viable**, independent of the multiway question.
+
+---
+
+## Minimal remaining audit before a FORMAL scientific verdict (from advice.md)
+
+Done here (A+B, CPU): drop isotropic subtraction ✓, weighted R ✓, repeated subsampling+CI ✓,
+cross-pool ✓, baseline renaming ✓, B=8 multiway + nulls + N-scaling ✓.
+
+Still needed (C+D, ~1–3 GPU-days) before formally ending the project:
+- **C.** New dump: 16–32 anchor prompts × **128 rollouts** × 2 checkpoints (init + mid-OPD),
+  storing THREE gradients: (1) local full-KL (current), (2) vanilla sampled-token OPD,
+  (3) vOPD residual. Cross-pool matching between two disjoint 64-pools; 20 splits + prompt
+  bootstrap. This kills the small-N artifact and tests the *correct* estimator + a
+  distilled checkpoint. Also gives multiway its N=128 test.
+- **D.** Only if the oracle re-passes on the correct estimator/checkpoint: real
+  online-observable proxies (global PC from *other* prompts, lagged-checkpoint PC, total
+  KL, entropy, log-prob, embedding) and compute Recovery = (V_iid−V_proxy)/(V_iid−V_oracle).
+
+## Pre-registered stop lines (from advice.md, adopted)
+- **Formal No-Go** if, on the real vOPD estimator at a mid checkpoint:
+  pairwise weighted R ≤ 15% (CI upper < 20%) AND B=8 multiway weighted R ≤ 20% AND
+  C_within(B=8) × R_B8 < 15%.
+- **Conditional-Go** (cheap scalar sampler only) if a global/lagged scalar score recovers
+  ≥40% of oracle gain, total batch-var reduction ≥5–8%, gen overhead ≤2–3%, stable at mid
+  checkpoint.
+- **Re-Full-Go** if actual-vOPD B=8 weighted oracle ≥30%, incremental over observable
+  generic ≥10 pts, stable at mid checkpoint, proxy Recovery ≥40%.
+
+## Current recommendation
+Stop building the token-level Sinkhorn system now (engineering No-Go). Run the small C+D
+audit before formally closing the science. My prior remains negative — the ceiling
+arithmetic is unforgiving and both pairwise and multiway signals decay with N — but the
+earlier "decisive No-Go" was overstated, and the correct-estimator + N=128 + mid-checkpoint
+checks are cheap enough to be worth doing before a formal kill.
