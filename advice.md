@@ -1,430 +1,344 @@
-我检查了仓库里的实验计划、Gate 0/1 脚本、结果文件和 sketch fidelity。我的判断是：
+我看了最新提交。结论是：**这轮更新明显更扎实，但仓库里的“FORMAL No-Go”仍然说得过头。**
 
-> **现在应该暂停完整 sequential / per-token Sinkhorn 的工程实现，但还不能把整个 gradient coupling 方向正式判为 No-Go。**
+更准确的判断应当是：
 
-当前实验真正支持的是一个更窄的结论：
+> **完整 sequential / per-token Sinkhorn 仍然是工程 No-Go；但当前所谓“正确 vOPD estimator”的实现并不是真正的 vOPD，而且 (B=8) multiway 的 null 解释仍有问题。因此科学结论最多是“强烈倾向 No-Go”，还不能称作正式证明式 No-Go。**
 
-> 对“未蒸馏 Qwen2.5-0.5B、GSM8K、(B=2)、full-vocabulary local reverse-KL semi-gradient”这一配置，pairwise trajectory-level gradient OT 的收益看起来偏小。
+最关键的问题不在数据量，而在 estimator 定义。
 
-它还没有充分支持“实际 vOPD 训练中的 (B=8) sequential/MMOT 没有价值”。
+## 1. E3 不是你前面讨论的 vOPD
 
-## 我对各部分的评价
-
-| 部分                                 | 当前判断                     |
-| ---------------------------------- | ------------------------ |
-| Gate 0：within-prompt variance 是否存在 | 初步可信，GO                  |
-| Gate 1：当前 (B=2) pairwise oracle    | 偏负面，值得认真对待               |
-| 完整 per-token Sinkhorn              | 暂停投入，工程 No-Go            |
-| 廉价 scalar antithetic               | 尚未验证，不能称作 Conditional-Go |
-| 整个 gradient-coupling/MMOT idea     | 还差一轮小规模审计，暂不能正式 No-Go    |
-
-Gate 0 的基本思路是合理的：真实采样、per-rollout 梯度、方差分解以及 sketch fidelity 都比普通 toy 实验扎实。当前得到 (C_{\text{within}}(B=8)\approx0.81)，足以说明问题确实存在。
-
-但 Gate 1 有几处会直接影响结论的关键问题。
-
-## 一、实验测的不是预注册计划要求的 vOPD gradient
-
-计划中明确规定主指标应使用 vOPD residual gradient，并且 No-Go 条件之一是：
+代码将 E3 定义为：
 
 [
-R_{\text{oracle,vOPD}}<15%.
+z_{\mathrm{E3}}
+===============
+
+z_{\mathrm{KL}}
++
+(C_i-b_{-i})z_{\mathrm{score}},
 ]
 
-同时要求在实际 (B) 和多个 checkpoint 上测量。
+其中 (b_{-i}) 是同一 prompt 其余 127 条 rollout 的平均 (C)。
 
-但代码实际计算的是：
+这本质上是一个 **RLOO trajectory-return baseline**，不是前面材料里所说的 vOPD analytic/value control variate。你之前对 vOPD 的描述是“reverse-KL value baseline、单 rollout 内部 control variate”；这里却是组内 leave-one-out baseline。
+
+因此建议立即改名：
+
+* E3：`RLOO-OPD`
+* 不要写成：`vOPD residual`
+
+否则最核心的结论“在正确 vOPD estimator 上 No-Go”是不成立的。
+
+更麻烦的是，RLOO baseline 本身依赖一组其他 rollout。它不是简单的：
 
 [
-\nabla_\theta\frac1T\sum_t
-D_{\mathrm{KL}}!\left(
-\pi_\theta(\cdot\mid h_t)
-\Vert q(\cdot\mid h_t)
-\right),
+g(Y_i)
 ]
 
-其中 sampled prefixes 被当作固定数据，并且 next-token KL 是对完整词表精确求和。
-
-这不是材料里讨论的 vanilla sampled-token OPD gradient，也没有实现 vOPD control variate。更准确地说，它是：
-
-> sampled-prefix、full-vocabulary local reverse-KL semi-gradient。
-
-这个 estimator 本身可以研究，但它的梯度几何不一定等于生产 OPD/vOPD 的梯度几何。它已经解析积分掉了 next-token sampling noise，而且没有包含 prefix visitation 对参数变化的完整 score-function 项。
-
-因此当前结果不能直接写成：
-
-> vOPD residual gradient 不可 coupling。
-
-除非你未来实际训练恰好就使用代码里的 local full-KL loss。
-
-## 二、“近乎免费的 top-PC baseline”其实是另一个 gradient oracle
-
-Gate 1 中的 top-PC baseline 是这样产生的：
-
-1. 收集该 prompt 的全部真实 rollout gradients；
-2. 对这些 gradients 做 SVD；
-3. 取第一主成分；
-4. 按真实 gradient 在 PC 上的投影排序并首尾配对。
-
-这个信息在生成 rollout 之前不可获得。它既不是 generic baseline，也不是接近免费的在线 sampler，而应当被命名为：
-
-> **rank-1 offline gradient oracle**
-
-所以“full gradient oracle 只比廉价 baseline 好 4 点”这个论证不成立。它实际说明的是：
-
-> 在当前经验梯度池里，高维 Hungarian 比“只利用第一梯度主成分的离线 oracle”多约 4 点。
-
-这是一个很有价值的低秩诊断，却不能证明 cheap online sampler 已经拿走了大部分收益。
-
-真正应该作为 generic baseline 的是生成时可获得的信息，例如：
-
-* rollout length；
-* student log-probability；
-* total teacher–student KL；
-* entropy；
-* reward/correctness proxy；
-* trajectory embedding；
-* fixed inverse-CDF antithetic；
-* scrambled Sobol/QMC。
-
-当前代码基本没有完成这组比较。结果里的 length baseline 是真正 generic 的，但在 (N=32) 只有约 5.7%，明显低于 raw gradient oracle 的 16.1%。
-
-因此现有证据可能也可以被解释为：
-
-> gradient-aware 信息相对真正便宜的 observable baseline 仍有约 10 个百分点空间。
-
-只是我们还不知道这些 gradient-aware 信息能否在线预测。
-
-## 三、isotropic-null “去偏”在数学上不成立
-
-代码生成 isotropic Gaussian gradients，将 Hungarian 能找到的 reduction 当作有限样本的虚假收益，然后计算：
+而是：
 
 [
-R_{\mathrm{debiased}}
-=====================
-
-R_{\mathrm{real}}-R_{\mathrm{isotropic}}.
+g(Y_i;Y_{-i}).
 ]
 
-但对于：
+一旦 rollout 被相关 coupling，(b_{-i}) 与 (z_{\mathrm{score},i}) 通常不再独立，原来依靠 IID/RLOO 得到的零均值 baseline 项可能产生偏差。这恰好是前面分析里一直警告的边界。
+
+所以用 IID pool 先构造 E3，再对 E3 向量做 offline coupling，不能严格代表“相关 rollout 下的 RLOO estimator”。
+
+## 2. E2 是合法 estimator，但不是通常更低方差的 token-level OPD estimator
+
+代码使用：
 
 [
-X\sim\mathcal N(0,\Sigma),
+z_{\mathrm{E2}}
+===============
+
+z_{\mathrm{KL}}
++
+\left(\sum_t c_t\right)
+\left(\sum_t\nabla\log \pi(y_t\mid h_t)\right).
 ]
 
-合法的 exact-marginal coupling：
+这是 total-return × total-score 的 trajectory-level REINFORCE 写法。对于“期望总 cost”而言，它可以是无偏的，但方差非常大。
+
+更常见、也更合理的 estimator 是 return-to-go：
 
 [
-Y=-X
+g
+=
+
+\sum_t\nabla c_t
++
+\sum_t
+\left(
+\sum_{k\ge t}c_k
+\right)
+\nabla\log\pi(y_t\mid h_t).
 ]
 
-仍满足：
+或者进一步加 prefix-dependent value baseline：
 
 [
-Y\sim\mathcal N(0,\Sigma),
+g
+=
+
+\sum_t\nabla c_t
++
+\sum_t
+\bigl(
+G_t-V(h_t)
+\bigr)
+\nabla\log\pi(y_t\mid h_t).
 ]
 
-并且：
+当前实现把完整 trajectory 总 cost 乘到每个 token score 上，会加入大量与早先 action 无关的 past-cost noise。这很可能解释为何你观察到 E2 方差约为 E1 的 4000 倍。最新提交自己也报告了这个巨大差异。
+
+这个结果不能自然解释为：
+
+> true OPD 本来就比 local-KL noisy 4000 倍。
+
+更可能的解释是：
+
+> 使用了非常粗糙的 full-return score-function estimator。
+
+而 coupling 对 estimator geometry 极其敏感。一个被大量 score noise 主导的 estimator，pairwise gradient structure 很可能接近难以利用的噪声，从而人为推向 No-Go。
+
+## 3. `sum` 与之前 Gate 0 的 `mean` 不一致
+
+Gate 0 使用的是：
 
 [
-\frac{X+Y}{2}=0.
+\frac1T\sum_t c_t,
 ]
 
-所以 Gaussian population 的 pairwise optimal reduction 实际上是 100%，不是 0%。经验样本里的 isotropic Gaussian reduction 小，只是因为有限的样本池中很难找到接近 (-x) 的点，并不代表“纯噪声导致的虚假 reduction”。
+代码明确对 token KL 取了 `mean()`。
+
+Gate C 改成：
+
+[
+\sum_t c_t
+]
+
+以及：
+
+[
+\sum_t\log\pi(y_t\mid h_t).
+]
+
+如果 rollout 长度随机，这不是简单乘一个常数，而是改变了：
+
+* 目标函数；
+* gradient magnitude；
+* length 与 gradient 的关系；
+* within-prompt variance；
+* observable length baseline 的效果；
+* Gate 0 的 (C_{\text{within}})。
+
+因此现在用旧 Gate 0 的：
+
+[
+C_{\text{within}}=0.81
+]
+
+乘新 Gate C 的 E3 oracle：
+
+[
+0.10
+]
+
+并不严格。两个数字对应的 estimator normalization 不一致。
+
+至少应该对每个 estimator 重新计算自己的：
+
+[
+C_{\text{within,E1}},
+\quad
+C_{\text{within,E2}},
+\quad
+C_{\text{within,E3}}.
+]
+
+## 4. (B=8) isotropic null 仍然不能被称为“finite-sample noise floor”
+
+代码构造 isotropic Gaussian 样本，然后对它做同样的 multiway optimization。
+
+但 Gaussian 分布本身极其可 mix：
+
+* (B=2) 时可以取 (X,-X)；
+* (B>2) 时也能构造和接近常数的负依赖 coupling。
+
+所以 Gaussian 上得到 (R=0.328)，不是“纯噪声也能虚假找到的 32.8%”，而是：
+
+> Gaussian 分布真的具有很强的 antithetic/joint-mixability 结构，只是有限经验池没有达到 population optimum。
 
 因此：
 
-* `R_oracle_debiased` 不应使用；
-* 它对应的 bootstrap CI 无法用于决策；
-* isotropic null 可以作为“经验 OT 收敛速度”的 diagnostic，但不能从真实结果中相减。
-
-结果文件中 isotropic null 的 (N\to\infty) 线性截距甚至仍为 0.0865，并没有接近零，也显示三点线性拟合没有完成可靠外推。
-
-好消息是，报告的 0.128 主结论来自 raw (N\to\infty) extrapolation，而不是上述 subtraction。因此这个问题不会完全推翻负面信号，但会推翻“多条证据互证、结论很硬”的表述。
-
-## 四、只测了 (B=2)，没有完成预注册要求的真实 (B=8)
-
-代码明确只解决两条 rollout 的 permutation coupling。
-
-而预注册计划明确要求同时测试 (B=2) 和生产中的真实 (B)。
-
-“(B=2) 是 coupling 最有利情况”并不普遍成立。对于缺乏中心对称性的分布：
-
-* pairwise coupling 可能无法令 (g_1+g_2) 接近常数；
-* 但 (B=4) 或 (B=8) 可能通过多向量平衡实现更好的 joint mixability。
-
-也就是说，目前的“真实 gradients 缺少 (x\leftrightarrow -x) 对称性”主要否定的是 pairwise antithetic，而不自动否定 multi-marginal balancing。
-
-如果最终算法只准备做四个独立 pair，那么当前 (B=2) 测试是相关的；如果论文故事仍然包含 MMOT 或 (B=8) joint coupling，那么这一步必须补。
-
-## 五、0.128 的外推目前过于脆弱
-
-每个 prompt 在每个 (N\in{8,16,32}) 上只随机抽取了一次子集，然后用三个点拟合：
-
 [
-R(N)=a/N+b.
+R_{\mathrm{real}}-R_{\mathrm{Gaussian}}
 ]
 
-当前 raw 结果是：
+不能用于判断“real multiway signal 是否超过噪声”。
+
+它只能支持一个较弱的观察：
+
+> 在相同有限样本数和当前优化器下，真实梯度比 isotropic Gaussian 更难平衡。
+
+这不是“真实梯度不存在 multiway coupling”的证明。
+
+## 5. 当前 (B=8) 算法不是 oracle，低结果不能作为上界
+
+`multiway_V` 使用 coordinate descent：
+
+1. 随机初始化 permutations；
+2. 每次固定其他 7 个 permutation；
+3. 用 Hungarian 更新其中一个；
+4. 只做 6 轮、15 次 restart。
+
+这是一个启发式下界：
 
 [
-R_{N=32}=0.161,
-\qquad
-R_{N\to\infty}=0.128.
+R_{\mathrm{found}}
+\le
+R_{\mathrm{true\ optimum}}.
 ]
 
-一个在预注册 15% 阈值两侧摆动的结果，不能在没有 extrapolation CI、没有 (N=64/128)、没有 repeated subsampling 的情况下称为 decisive No-Go。
+如果它找到的 gain 很低，只能说明“当前 coordinate descent 没找到更好的 coupling”，不能说明不存在更好的 multiway coupling。
 
-另外，代码对各 prompt 的 reduction 做了普通均值：
+它在 Gaussian 上表现较好，说明优化器不是完全失效，但真实非高斯梯度 landscape 可能更难。要把它作为 kill criterion，至少需要：
+
+* restart/iteration convergence curve；
+* 不同初始化稳定性；
+* (B=4) 可穷举或更强求解器上的校准；
+* relaxation lower bound / dual bound；
+* 或者 cross-pool (B)-partite matching。
+
+没有 upper bound，就不能把 multiway 结果称为理论 ceiling。
+
+## 6. Pairwise cross-pool 结果是目前最可信的负面证据
+
+这一部分确实比上一版好很多：
+
+* 24 prompts；
+* 128 rollouts；
+* 两个 checkpoint；
+* cross-pool matching；
+* variance-weighted reduction；
+* prompt bootstrap；
+* observable baselines。
+
+代码也确实使用 weighted：
 
 [
-\frac1P\sum_p R_p.
-]
-
-真正对应总体 within-prompt gradient variance 的指标应是：
-
-[
-R_{\mathrm{weighted}}
-=====================
-
 1-
 \frac{\sum_p V_{\mathrm{method},p}}
 {\sum_p V_{\mathrm{IID},p}}.
 ]
 
-这会自动让高方差 prompts 获得更大权重。将 macro-average (R) 直接与 Gate 0 的 pooled (C_{\text{within}}) 相乘并不严格正确。
+得到的 pairwise oracle 大约：
 
-## 六、“低秩 3–4 维”也是初步信号，不是稳定事实
+* E2：init 10.6%，mid 12.4%；
+* E3/RLOO：init 9.5%，mid 10.7%。
 
-participation ratio 随样本数明显增长：
+这组结果相当稳定，而且 CI 很窄。
 
-* (N=8)：median 2.62；
+所以即使修正所有表述，我仍然认为：
 
-* (N=16)：median 3.81；
+> **pairwise trajectory OT 在当前 estimator/configuration 下基本值得停止。**
 
-* (N=32)：median 4.44。
+但它证明的是“当前 full-return OPD/RLOO estimator 上 pairwise empirical coupling ceiling较低”，不是“所有合理 OPD/vOPD estimator 上 sequential gradient coupling 都无效”。
 
-这很可能包含明显的有限样本向下偏差。当前结果可以支持“似乎低秩”，但不能支持“真实有效维度已经确定为 3–4”。
+# 我建议现在怎么改结论
 
-而且 per-prompt PC 是用当前 prompt 的全部真实 gradients 拟合的。真正廉价的方法需要测试：
+仓库 README 不建议写：
 
-* 在其他 prompts 上训练的 global PC；
-* 前一个 checkpoint 的 lagged PC；
-* 由 hidden state 或 KL 等在线信息预测的 scalar score。
+> FORMAL No-Go on correct vOPD estimator.
 
----
+建议改成：
 
-# 我建议的最小补充实验
+> **Strong empirical No-Go for pairwise trajectory coupling under the tested full-return OPD and RLOO estimators. Engineering No-Go for per-token sequential OT.**
 
-不需要继续开发 predictor 或 per-token Sinkhorn。先做一次最多 1–3 GPU-day 的“Gate 1 audit”。
+中文可以写成：
 
-## A. 先用现有数据重算，不需要 GPU
+> 在当前 GSM8K、Qwen2.5-0.5B→1.5B、full-return OPD/RLOO estimator 下，pairwise trajectory coupling 的 empirical oracle reduction 稳定只有约 10%，不足以支持 sequential token-level OT 的工程开销。因此工程方向停止。由于真正的 token-level return-to-go/vOPD estimator 和 multiway upper bound 尚未验证，科学结论不宣称普遍 No-Go。
 
-### 1. 去掉 isotropic subtraction
+# 还值得补什么实验
 
-主结果只报告 raw exact-marginal cost，不再使用：
+我只建议补一个非常小的 estimator audit，不再扩大数据规模。
 
-[
-R_{\mathrm{real}}-R_{\mathrm{null}}.
-]
-
-### 2. 同时报告 macro 和 variance-weighted reduction
+对现有 rollouts，额外保存每个 token 的：
 
 [
-R_{\mathrm{macro}}
-==================
+c_t,
+\qquad
+\nabla \log\pi(y_t\mid h_t),
+\qquad
+\nabla c_t.
+]
 
-\frac1P\sum_p R_p,
+然后构造四种 estimator：
+
+[
+E_{\text{local}}
+================
+
+\sum_t\nabla c_t,
 ]
 
 [
-R_{\mathrm{weighted}}
-=====================
+E_{\text{full-return}}
+======================
 
-1-
-\frac{\sum_pV_{\mathrm{method},p}}
-{\sum_pV_{\mathrm{IID},p}}.
+E_{\text{local}}
++
+C\sum_t s_t,
 ]
-
-最终 Gate 决策以 (R_{\mathrm{weighted}}) 为主。
-
-### 3. repeated subsampling
-
-对每个 prompt、每个：
 
 [
-N\in{8,16,24,32}
+E_{\text{RTG}}
+==============
+
+E_{\text{local}}
++
+\sum_tG_t s_t,
 ]
-
-重复 50–100 次随机子采样，得到 prompt-level 和整体 CI，而不是每个 N 只抽一次。
-
-### 4. 重新命名 baseline
-
-分成三类：
-
-* full-gradient oracle；
-* rank-1 gradient oracle：当前 top-PC；
-* genuinely observable generic：length、KL、entropy、log-prob、embedding 等。
-
-不要再把 top-PC 称为“近乎免费”。
-
-## B. 用现有 (N=32) 做一个 (B=8) multiway feasibility test
-
-可以构造 (B) 个 permutation：
 
 [
-\sigma_1(i)=i,\quad
-\sigma_2(i),\ldots,\sigma_B(i),
+E_{\text{value}}
+================
+
+E_{\text{local}}
++
+\sum_t(G_t-V(h_t))s_t.
 ]
 
-使每个 margin 都是经验均匀分布，并优化：
+这里：
 
 [
-\frac1N\sum_i
-\left|
-\frac1B
-\sum_{b=1}^B
-g_{\sigma_b(i)}
-\right|^2.
+G_t=\sum_{k\ge t}c_k.
 ]
 
-一个很便宜的近似方法是 coordinate descent：
+value baseline 可以先用独立 calibration rollouts 回归，或者做 cross-fit，避免使用同一 coupled batch 的 RLOO baseline。
 
-1. 随机初始化 (B-1) 个 permutations；
-2. 固定其他 permutations；
-3. 对当前 permutation 构造 cost matrix，用 Hungarian 更新；
-4. 轮流更新直到收敛；
-5. 做 20–50 个随机重启。
+只需要：
 
-同时比较：
+* 8–16 prompts；
+* 64 rollouts；
+* init + mid；
+* 仍然做 pairwise cross-pool Hungarian。
 
-* IID (B=8)；
-* 四个独立 pairwise oracle；
-* full (B=8) cyclic multiway coupling。
+如果 RTG/value estimator 的 pairwise oracle仍低于 15%，那我会接受更强的正式 No-Go：
 
-这一步完全可以只用现有 gradient dumps。
+> 对合理的低方差 OPD policy-gradient estimator，pairwise gradient coupling ceiling 也很低。
 
-若 full (B=8) 相比四个 pair 没有明显增量，pairwise No-Go 就会稳很多。若突然出现 30%–40% reduction，说明“缺少 pairwise symmetry”并没有杀掉 multiway mixability。
+如果它突然升到 25%–40%，说明之前的 No-Go 是 estimator noise structure 导致的，值得重新思考 blockwise或prefix coupling。
 
-## C. 只补一轮新 GPU 数据
+# 最终判断
 
-建议配置：
+现在可以做如下决策：
 
-* 16–32 个 anchor prompts；
-* 每个 prompt 128 条 rollout；
-* 两个 checkpoint：初始化 + mid-OPD；
-* 同时存储三种 gradient：
+**工程决策：No-Go。** 不要实现 sequential token-level Sinkhorn，也不要投入 predictor 或 continuous-batching 改造。当前最可信的 pairwise oracle只有约 10%，不可能支撑这种系统复杂度。
 
-  1. 当前 full-vocabulary local-KL gradient；
-  2. 实际 vanilla OPD estimator；
-  3. 计划使用的 vOPD residual gradient。
+**研究结论：强烈倾向 No-Go，但尚非 formal universal No-Go。** 最新实验修复了 cross-pool、weighted、checkpoint 和样本规模问题，这是很大进步；但 E3 被误称为 vOPD、full-return estimator 方差过大、normalization 不一致、Gaussian null 解释错误，以及 multiway 只有启发式下界，仍然阻止它成为“正式判死”。
 
-将 128 条 rollout 随机分成两个独立池 (A,B)，各 64 条，在两个池之间做 Hungarian：
-
-[
-\sigma^\star
-============
-
-\arg\min_\sigma
-\frac1N\sum_i
-C(A_i,B_{\sigma(i)}).
-]
-
-这种 cross-pool matching 避免：
-
-* 自配对；
-* 同一经验均值导致的小 N 人工抵消；
-* “禁止 diagonal”带来的 without-replacement 优势。
-
-重复 20 次随机 split，并对 prompt bootstrap。
-
-## D. 只有 oracle 重新通过后才做 proxy
-
-如果正确 estimator、mid checkpoint 下仍得到强 oracle，再测试：
-
-* global PC，由其他 prompts 训练；
-* lagged checkpoint PC；
-* total KL；
-* entropy；
-* trajectory embedding；
-* learned scalar score。
-
-定义：
-
-[
-\mathrm{Recovery}
-=================
-
-\frac{V_{\mathrm{IID}}-V_{\mathrm{proxy}}}
-{V_{\mathrm{IID}}-V_{\mathrm{oracle}}}.
-]
-
-当前 per-prompt in-sample PC 不计入 online Recovery。
-
----
-
-# 建议的最终停止线
-
-## 正式 No-Go：停止整个 sequential/MMOT 方向
-
-在实际 vOPD estimator 和 mid-training checkpoint 上同时满足：
-
-[
-R_{\mathrm{pairwise,weighted}}\le15%,
-]
-
-且 95% CI 上界低于 20%；
-
-[
-R_{B=8,\mathrm{multiway,weighted}}\le20%,
-]
-
-并且：
-
-[
-C_{\mathrm{within}}(B=8)
-\times
-R_{B=8}
-<15%.
-]
-
-这时即使 predictor 完美，能够容忍的额外开销也很低，per-token scoring + synchronization + Sinkhorn 基本没有经济空间。
-
-## Conditional-Go：只做廉价 scalar sampler
-
-需要满足：
-
-* global/lagged scalar score 能恢复至少 40% oracle gain；
-* 总 batch variance reduction 至少约 5%–8%；
-* generation overhead 不超过 2%–3%；
-* mid checkpoint 仍然成立。
-
-否则当前 top-PC 只能作为 offline geometry observation，不能转化为方法。
-
-## 重新 Full-Go
-
-需要看到：
-
-* actual vOPD 上 (B=8) weighted oracle reduction ≥30%；
-* 相对真正 observable generic baseline 增量 ≥10 个百分点；
-* mid checkpoint 稳定；
-* proxy Recovery ≥40%。
-
----
-
-## 最终建议
-
-我会采取这个决策：
-
-> **停止写完整 token-level Sinkhorn 系统；批准一轮很小的 Gate 1 audit；audit 之后大概率 No-Go，但现在还不应正式判死。**
-
-目前最负面的、也最可信的信号是：即使采用 full-gradient trajectory oracle，raw pairwise reduction 可能只有约 13%–16%。结合 Gate 0，在当前配置下，完美 pairwise oracle 的 total ceiling 大约也只有：
-
-[
-0.81\times0.13\approx10.5%.
-]
-
-再乘上任何小于 1 的 proxy recovery，留给 sequential generation overhead 的空间很可能只剩 5%左右。因此完整 per-token OT 的工程前景确实很差。
-
-但 Claude 把当前结果说成“硬 No-Go”的关键论据中，top-PC baseline 被错误地视为在线廉价方法，Gaussian null 被错误地视为应趋于零的虚假收益，真实 (B=8) 和 vOPD estimator 也没有测试。因此更准确的结论是：
-
-> **工程上先 No-Go；科学结论暂为 provisional No-Go。补完 cross-pool、weighted、actual-estimator、(B=8) multiway 四项后，再正式结束项目。**
+补完一次 RTG/value-estimator audit 后，无论结果正负，这个项目都可以真正收尾。

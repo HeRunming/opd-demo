@@ -1,5 +1,18 @@
 # Gate C+D Results — Formal verdict on GOC-OPD
 
+> **SUPERSEDED IN PART (see `RESULTS_ESTIMATOR_AUDIT.md`).** A second review round
+> (`advice.md`) correctly flagged that this doc overstated things: (a) my "E3 vOPD
+> residual" is really an **RLOO-OPD** baseline, not vOPD; (b) my "E2 vanilla OPD" is a
+> crude full-return REINFORCE with ~4000× variance, not a normal low-variance estimator;
+> (c) the B=8 multiway "noise floor" mislabels a Gaussian (which is maximally mixable),
+> and the multiway solver is a heuristic lower bound, not an oracle — so the multiway
+> claim here is withdrawn; (d) `C_within(0.81)` (a `mean_t` normalization) should not be
+> multiplied with these `sum_t`-normalized oracles. The **pairwise cross-pool** numbers
+> below stand and are the credible negative evidence. The verdict is corrected from
+> "FORMAL No-Go on the correct vOPD estimator" to the **estimator-audit verdict**: a
+> *strong empirical No-Go across all tested estimators* (see the audit doc, which adds
+> the correct causal return-to-go and value-baseline estimators and confirms the ceiling).
+
 **Run:** 2026-07-18. Addresses every objection in `advice.md` that a formal kill required:
 the **correct vOPD estimator**, **N=128**, **cross-pool matching**, **a mid-training
 checkpoint**, and the **B=8 multiway** hypothesis with a proper noise floor.

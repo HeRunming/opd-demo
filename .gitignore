@@ -9,3 +9,5 @@ ckpt_mid_final/
 gateC_out/*.npz
 c1_train.log
 c2_*.log
+gateE_out/*.npz
+c4_*.log

@@ -21,28 +21,30 @@ system overhead `h_max = R_total/(1−R_total)` (Gate3).
 |---|---|---|
 | 0 | How much batch-grad variance is *within-prompt* (the coupling ceiling)? | ✅ **GO** — `C_within`≈0.81 @B=8 |
 | 1 | Offline oracle vs generic (B=2, local-KL estimator) | ⚠️ audited → led to Gate C |
-| C | **Correct vOPD estimator, N=128, cross-pool, mid checkpoint, B=8 multiway** | 🛑 **FORMAL No-Go** — `RESULTS_GATEC.md` |
-| D | Online-proxy Recovery | correctly skipped (oracle sub-threshold) |
+| C | N=128, cross-pool, mid checkpoint, full-return + RLOO estimators | 🛑 pairwise oracle ~10% |
+| E | **Correct causal estimators: return-to-go + value baseline** | 🛑 **Strong empirical No-Go** — `RESULTS_ESTIMATOR_AUDIT.md` |
 
-## Bottom line — FORMAL No-Go
-After an external review (`advice.md`) corrected my first pass, I ran the full audit on
-the **pre-registered vOPD residual estimator** at **N=128**, cross-pool, on both an
-initial and a **distilled mid checkpoint**, plus the **B=8 multiway** hypothesis with a
-proper noise floor:
+## Bottom line — Strong empirical No-Go (engineering No-Go for token-OT)
+Two rounds of external review (`advice.md`) corrected real errors in my earlier passes
+(the "cheap" top-PC baseline was actually an offline gradient oracle; an invalid
+isotropic-null subtraction; a crude full-return REINFORCE estimator; a Gaussian
+mis-labeled as a noise floor; a heuristic multiway lower-bound over-claimed as an oracle).
+After fixing all of them:
 
-- vOPD-residual pairwise exact-marginal oracle = **0.095 (init) / 0.107 (mid)** — tight
-  CIs, both **below the pre-registered 15% No-Go line**.
-- B=8 **multiway** = 0.29–0.36 vs an isotropic-noise floor of **0.328** ⇒ **no joint
-  mixability above pure noise** on the correct estimator. (The eye-catching 0.47 was the
-  wrong estimator + small-N artifact.)
-- Ceiling: `C_within(0.81) × oracle(~0.10) ≈ 8%` total → ~9% overhead budget, before any
-  online-recovery loss. Per-token Sinkhorn + paired-rollout sync cannot fit.
+- Pairwise exact-marginal coupling oracle is **stable at ~10–14%** (weighted, cross-pool,
+  tight CIs) across **all tested estimators** — local semi-grad, full-return REINFORCE,
+  **causal return-to-go**, and **RTG + cross-fit value baseline** — and across an initial
+  and a distilled checkpoint. Fixing the estimator did **not** lift the ceiling.
+- That ceiling upper-bounds any online method and is too low to fund coupled generation
+  (per-token scoring + paired-rollout sync + Sinkhorn).
 
-All three pre-registered No-Go conditions are met simultaneously → **close the
-sequential/token-OT direction.** Honest kept finding: within-prompt variance is real
-(Gate 0) and gradient-aware coupling carries unique structure over cheap observables
-(~10 pts), but the exploitable ceiling on the *actual training gradient* is ~10% — too
-small to fund coupled generation.
+**Verdict:** *Strong empirical No-Go for pairwise trajectory coupling under all tested OPD
+policy-gradient estimators on GSM8K / Qwen2.5-0.5B→1.5B; engineering No-Go for per-token
+sequential OT.* Not claimed: a universal No-Go for every estimator, or for multiway with a
+provably-optimal solver (only a heuristic lower bound was computed and is excluded from the
+verdict). Honest kept finding: within-prompt variance is real (Gate 0) and gradient-aware
+coupling carries unique structure over cheap observables (~8–16 pts), but the exploitable
+trajectory ceiling on the actual training gradient is ~10–14%.
 
 ## Key files
 - `GO_NOGO_PLAN.md` — corrected 4-gate plan (product formula, de-biasing, real B, bias/var split, baselines-on, checkpoint axis; QuasiMoTTo demoted to a defined Sobol-antithetic baseline).
