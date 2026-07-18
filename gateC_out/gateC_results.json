@@ -1,0 +1,110 @@
+{
+  "init_E1": {
+    "n_prompts": 24,
+    "oracle_crosspool_weighted": 0.1949938845697572,
+    "oracle_crosspool_macro": 0.19641979531088385,
+    "oracle_crosspool_CI": [
+      0.17831380229275143,
+      0.2085999525141377
+    ],
+    "obs_length": 0.020786394928757335,
+    "obs_entropy": 0.027464350259905013,
+    "obs_logprob": 0.030166125016490852,
+    "obs_kl": 0.048400189739185695,
+    "best_observable": 0.048400189739185695,
+    "incremental_oracle_vs_obs": 0.1465936948305715,
+    "B8_multiway_weighted": 0.46871329169632603,
+    "B8_multiway_null_isotropic": 0.3282048648411813,
+    "B8_multiway_over_null": 0.14050842685514475
+  },
+  "init_E2": {
+    "n_prompts": 24,
+    "oracle_crosspool_weighted": 0.10598208157884437,
+    "oracle_crosspool_macro": 0.10497616722456242,
+    "oracle_crosspool_CI": [
+      0.1029528330669476,
+      0.10911713735551827
+    ],
+    "obs_length": 0.009737056526137988,
+    "obs_entropy": 0.00858585087563457,
+    "obs_logprob": 0.0072815872324129005,
+    "obs_kl": 0.007545639444844321,
+    "best_observable": 0.009737056526137988,
+    "incremental_oracle_vs_obs": 0.09624502505270638,
+    "B8_multiway_weighted": 0.31558518007461767,
+    "B8_multiway_null_isotropic": 0.32791247705908433,
+    "B8_multiway_over_null": -0.012327296984466662
+  },
+  "init_E3": {
+    "n_prompts": 24,
+    "oracle_crosspool_weighted": 0.09489507124626817,
+    "oracle_crosspool_macro": 0.09346124203313146,
+    "oracle_crosspool_CI": [
+      0.09103884533831341,
+      0.0987572103460717
+    ],
+    "obs_length": 0.008648393434350643,
+    "obs_entropy": 0.008737521415623006,
+    "obs_logprob": 0.009664678335112309,
+    "obs_kl": 0.00831117523378111,
+    "best_observable": 0.009664678335112309,
+    "incremental_oracle_vs_obs": 0.08523039291115586,
+    "B8_multiway_weighted": 0.28924195160149235,
+    "B8_multiway_null_isotropic": 0.3278522777517331,
+    "B8_multiway_over_null": -0.03861032615024074
+  },
+  "mid_E1": {
+    "n_prompts": 24,
+    "oracle_crosspool_weighted": 0.14676924995088458,
+    "oracle_crosspool_macro": 0.1487544385288598,
+    "oracle_crosspool_CI": [
+      0.13451372331306993,
+      0.15837127293447797
+    ],
+    "obs_length": 0.00887605328635499,
+    "obs_entropy": 0.01448398709349874,
+    "obs_logprob": 0.019324899341050528,
+    "obs_kl": 0.015693318796670463,
+    "best_observable": 0.019324899341050528,
+    "incremental_oracle_vs_obs": 0.12744435060983406,
+    "B8_multiway_weighted": 0.4172123816025174,
+    "B8_multiway_null_isotropic": 0.32788659487663585,
+    "B8_multiway_over_null": 0.08932578672588154
+  },
+  "mid_E2": {
+    "n_prompts": 24,
+    "oracle_crosspool_weighted": 0.12353330960973041,
+    "oracle_crosspool_macro": 0.12137357523896258,
+    "oracle_crosspool_CI": [
+      0.12117802494257274,
+      0.12596857513778645
+    ],
+    "obs_length": 0.008343673236789084,
+    "obs_entropy": 0.010374507767941132,
+    "obs_logprob": 0.008360352964164264,
+    "obs_kl": 0.01271887376176195,
+    "best_observable": 0.01271887376176195,
+    "incremental_oracle_vs_obs": 0.11081443584796846,
+    "B8_multiway_weighted": 0.36239430237303016,
+    "B8_multiway_null_isotropic": 0.32912862043610713,
+    "B8_multiway_over_null": 0.03326568193692303
+  },
+  "mid_E3": {
+    "n_prompts": 24,
+    "oracle_crosspool_weighted": 0.10673307724660563,
+    "oracle_crosspool_macro": 0.1058587318795519,
+    "oracle_crosspool_CI": [
+      0.10343494681266517,
+      0.10972163450700788
+    ],
+    "obs_length": 0.007475240482494927,
+    "obs_entropy": 0.007268497926013473,
+    "obs_logprob": 0.005580790432903937,
+    "obs_kl": 0.0007964032696440304,
+    "best_observable": 0.007475240482494927,
+    "incremental_oracle_vs_obs": 0.09925783676411071,
+    "B8_multiway_weighted": 0.319954771082682,
+    "B8_multiway_null_isotropic": 0.3283050105625557,
+    "B8_multiway_over_null": -0.008350239479873678
+  }
+}

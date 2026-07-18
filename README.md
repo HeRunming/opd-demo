@@ -20,25 +20,29 @@ system overhead `h_max = R_total/(1−R_total)` (Gate3).
 | Gate | Question | Status |
 |---|---|---|
 | 0 | How much batch-grad variance is *within-prompt* (the coupling ceiling)? | ✅ **GO** — `C_within`≈0.81 @B=8 |
-| 1 | How much of that ceiling can an exact-marginal oracle reach, above a cheap generic baseline? | ⚠️ **Engineering No-Go / Scientific PROVISIONAL No-Go** — `RESULTS_GATE1.md` |
-| 2 | How much is recoverable from *online-observable* info? | deferred to audit step D |
-| 3 | Does the gain pay for the coupled-generation overhead? | deferred |
+| 1 | Offline oracle vs generic (B=2, local-KL estimator) | ⚠️ audited → led to Gate C |
+| C | **Correct vOPD estimator, N=128, cross-pool, mid checkpoint, B=8 multiway** | 🛑 **FORMAL No-Go** — `RESULTS_GATEC.md` |
+| D | Online-proxy Recovery | correctly skipped (oracle sub-threshold) |
 
-## Bottom line
-**Gate 0 passes** (~97% of gradient variance is within-prompt). **Gate 1 makes the full
-per-token / sequential OT path an engineering No-Go** on ceiling arithmetic:
-`C_within(0.81) × pairwise oracle (~0.11–0.13) ≈ 9–10.5%` total, × any online recovery
-(<1) leaves ~5% overhead budget — too little for per-token Sinkhorn + paired-rollout sync.
+## Bottom line — FORMAL No-Go
+After an external review (`advice.md`) corrected my first pass, I ran the full audit on
+the **pre-registered vOPD residual estimator** at **N=128**, cross-pool, on both an
+initial and a **distilled mid checkpoint**, plus the **B=8 multiway** hypothesis with a
+proper noise floor:
 
-An external review (`advice.md`) corrected two real errors in my first pass: (1) the
-"cheap" top-PC baseline is actually a *rank-1 offline gradient oracle* (not free), so the
-oracle's edge over *genuinely observable* signals is ~5–10 pts, not 4; (2) the
-isotropic-null subtraction was invalid and is dropped. A B=8 **multiway** test (the
-review's key hypothesis) gives an eye-catching R=0.47 but this is mostly finite-sample
-overfitting — pure-noise balances to 0.40 at N=32, and the real value decays to ~0.31
-extrapolated. So the scientific verdict is **provisional** No-Go pending a small audit on
-the *correct* vOPD estimator with N=128 rollouts and a mid-training checkpoint (steps C+D
-in `RESULTS_GATE1.md`).
+- vOPD-residual pairwise exact-marginal oracle = **0.095 (init) / 0.107 (mid)** — tight
+  CIs, both **below the pre-registered 15% No-Go line**.
+- B=8 **multiway** = 0.29–0.36 vs an isotropic-noise floor of **0.328** ⇒ **no joint
+  mixability above pure noise** on the correct estimator. (The eye-catching 0.47 was the
+  wrong estimator + small-N artifact.)
+- Ceiling: `C_within(0.81) × oracle(~0.10) ≈ 8%` total → ~9% overhead budget, before any
+  online-recovery loss. Per-token Sinkhorn + paired-rollout sync cannot fit.
+
+All three pre-registered No-Go conditions are met simultaneously → **close the
+sequential/token-OT direction.** Honest kept finding: within-prompt variance is real
+(Gate 0) and gradient-aware coupling carries unique structure over cheap observables
+(~10 pts), but the exploitable ceiling on the *actual training gradient* is ~10% — too
+small to fund coupled generation.
 
 ## Key files
 - `GO_NOGO_PLAN.md` — corrected 4-gate plan (product formula, de-biasing, real B, bias/var split, baselines-on, checkpoint axis; QuasiMoTTo demoted to a defined Sobol-antithetic baseline).
