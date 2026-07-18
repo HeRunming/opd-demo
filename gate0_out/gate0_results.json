@@ -1,0 +1,58 @@
+{
+  "config": {
+    "student": "/jizhicfs/karonhe/models/Qwen/Qwen2___5-0___5B",
+    "teacher": "/jizhicfs/karonhe/models/Qwen/Qwen2.5-1.5B-Instruct",
+    "data": "/jizhicfs/karonhe/exp_reasoning/Qwen2.5-Math-eval/evaluation/data/gsm8k/train.jsonl",
+    "P": 64,
+    "B_gen": 32,
+    "d_sketch": 512,
+    "max_new": 320,
+    "lora_rank": 16,
+    "gen_bs": 32,
+    "out": "/jizhicfs/karonhe/opd_demo_test/gate0_out",
+    "limit_prompts": 0
+  },
+  "P": 64,
+  "B_gen": 32,
+  "d_sketch": 512,
+  "E_trSigma": 108.90885925292969,
+  "between_var_debiased": 3.2972989082336426,
+  "C_within_vs_B": {
+    "1": 0.9706139220674708,
+    "2": 0.9429056239199394,
+    "4": 0.8919786589125955,
+    "8": 0.8050193853100464,
+    "16": 0.6736673176233193
+  },
+  "C_within_CI": {
+    "2": {
+      "mean": 0.9442374429577075,
+      "lo": 0.925174527425008,
+      "hi": 0.958754214352868
+    },
+    "8": {
+      "mean": 0.8092546008283359,
+      "lo": 0.7575707853752897,
+      "hi": 0.8527501176924157
+    }
+  },
+  "strata": {
+    "easy(acc>=0.75)": {
+      "n": 0,
+      "note": "too few"
+    },
+    "mid(0.25-0.75)": {
+      "n": 6,
+      "C_within_B2": 0.9405177667333616,
+      "C_within_B8": 0.7980995380555176,
+      "mean_acc": 0.4010416666666667
+    },
+    "hard(acc<=0.25)": {
+      "n": 58,
+      "C_within_B2": 0.9452245793122688,
+      "C_within_B8": 0.8118210591911966,
+      "mean_acc": 0.09159482758620689
+    }
+  },
+  "overall_acc": 0.12060546875
+}

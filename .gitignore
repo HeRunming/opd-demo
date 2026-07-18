@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+gate0_smoke/
+.claude/
+
+gate0_out.log
