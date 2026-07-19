@@ -65,17 +65,20 @@ allocation: does distributing rollouts across prompts / horizons beat uniform OP
 | Gate | Question | Status |
 |---|---|---|
 | P | Prompt-level rollout allocation (`n_j∝√(V_j/c_j)`) | 🛑 likely weak No-Go — `RESULTS_GATEP.md` |
-| M | Multilevel (MLMC) horizon estimator | ⚠️ **critical region E_comp≈0.84–1.0 — undecided** (`RESULTS_HORIZON.md`) |
+| M | Multilevel (MLMC) horizon estimator | 🛑 independent-level No-Go (hierarchy search); nested-continuation unmodeled (`RESULTS_HORIZON.md`) |
 | H | Horizon truncation | ⚠️ high fidelity-E_comp but not a training criterion — needs real training |
 
 - **Prompt allocation:** measured empirical oracle ~4–10% (depends on ckpt/estimator),
   feasible cost-aware often *worse* than uniform, proxy recovery mostly negative → likely
   weak No-Go (a flat-baseline + multi-split tightening is still pending).
 - **Multilevel OPD:** after fixing a **factor-P²** normalization bug (which had wrongly
-  produced "E_comp≈0.1, clean No-Go" — **retracted**), plus using the correct full-horizon
-  cost model and exclusive-future RTG, independent-level MLMC lands at **E_comp≈0.84 (init)
-  / 1.00 (mid)** — a critical region, neither Go nor clean No-Go. A correctly-derived
-  nested-continuation estimator is not yet modeled.
-- **Horizon truncation** scores high fidelity-E_comp (~6–7) but only measures closeness to
-  the *full-horizon* gradient, which may itself be a poor target — decidable only by real
-  short-training accuracy (POPD/TOPD/Prune-OPD territory).
+  produced "E_comp≈0.1, clean No-Go" — **retracted**) + correct full-horizon cost +
+  exclusive-future RTG, then **searching all 16 horizon-subset hierarchies**: the best
+  hierarchy is (statistically) **uniform-full itself** (init best={320} E_comp 1.01; mid
+  best={64,320} 1.07 vs {320}-noise-floor 1.07). No CI-lower exceeds 1.2; multi-level cells
+  are also infeasible (n<1). → **independent-level MLMC is a clean No-Go.** A
+  nested-continuation estimator (incremental-cost regime, E_comp≈2.4–2.9 *if* prefix reuse
+  were free) is un-modeled and remains the only open MLMC variant.
+- **Horizon truncation** scores high fidelity-E_comp (~6–7, from cross-prompt bias
+  cancellation) but only measures closeness to the *full-horizon* gradient, which may itself
+  be a poor target — decidable only by real short-training accuracy (POPD/TOPD/Prune-OPD).

@@ -1,352 +1,218 @@
-我检查了最新提交。**Prompt allocation 大概率仍然是弱 No-Go，但目前仓库中“Multilevel OPD 明确 No-Go、效率只有 0.09–0.12”的结论有一个严重的归一化错误，暂时不能接受。**
+这次确实发生了“反转”，但准确地说是：
 
-事实上，按 `c7_decisive.py` 当前的数据和成本假设修正这个错误后，MLMC 的结果会从 No-Go 变成明显的 Go；随后还需要修正成本模型和 RTG indexing，才能得到真正的最终结论。
+> **从“MLMC 明确 No-Go、差约 10 倍”反转为“之前的 No-Go 由归一化错误导致；修正后，标准 independent-level MLMC 处于约 0.84–1.00 的临界区”。**
 
-## 1. `c7_decisive.py` 又出现了 factor-(P) 不一致
+它还没有反转成明确的 Go。
 
-你要估计的整体 batch gradient 是：
+## 这轮修正基本是正确的
 
-[
-\widehat g=\frac1P\sum_{j=1}^P\widehat\mu_j.
-]
+最新实现正确修复了三件关键问题：
 
-因此，对无偏且 prompt 间独立的 estimator：
+1. 所有整体 batch-gradient MSE 都统一使用
+   [
+   \frac{1}{P^2}\sum_j\operatorname{Var}(\widehat\mu_j).
+   ]
+2. 独立 level 的 correction 样本必须生成到 (H_\ell)，所以成本取完整 level horizon，而不是 (H_\ell-H_{\ell-1})。
+3. RTG 改成了 exclusive-future：
+   [
+   G_t^+=\sum_{k>t}c_k.
+   ]
 
-[
-\operatorname{MSE}(\widehat g)
-==============================
+代码中的实现与这些修正一致。
 
-\frac1{P^2}
-\sum_j\operatorname{Var}(\widehat\mu_j).
-]
+最新结果是：
 
-`uniform-full` 的代码是：
+| Checkpoint | Independent MLMC，完整 level 成本 | 假想增量成本 |
+| ---------- | ---------------------------: | -----: |
+| init       |                         0.84 |   2.40 |
+| mid        |                         1.00 |   2.87 |
 
-```python
-mse_full = np.mean([...]) / P
-```
+因此，之前的 (0.09)–(0.12) 确实是错误结果，撤回 No-Go 是对的。
 
-因为 `np.mean` 已经除过一次 (P)，这里最终是：
+## 但“真实结果位于 0.84 和 2.87 之间”并不严谨
 
-[
-\frac1{P^2}\sum_j\frac{V_{j,T}}{n_0},
-]
+这两个数字对应的不是同一个算法的保守与乐观成本估计。
 
-这是正确的。
-
-但 MLMC 使用的是：
-
-```python
-mse_ml = (Vjl_ev / njl).sum() / P
-```
-
-这里只除了一次 (P)，应该除以 (P^2)。
-
-所以 `mse_ml` 被放大了 (P=24) 倍，`E_comp` 被缩小了 24 倍。
-
-根据仓库保存的结果：
-
-* init：(0.0878\times24\approx2.11)
-* mid：(0.1180\times24\approx2.83)
-
-而不是 0.09–0.12。
-
-换言之：
-
-> **在 c7 当前的其他假设不变时，修正 factor-(P) 后，MLMC 超过了你预注册的 1.5 Go 线。**
-
-这也解释了为什么之前的 `c6` 得到了约 2.7–2.9：`c6` 中 MLMC 的方差公式确实使用了 (1/P^2)。
-
-所以仓库里所说“c6 的 2.8 是 factor-(P) bug，c7 才正确”，恰好反了。
-
-## 2. 但 c6 的 2.8 也不能直接相信：level cost 用错了
-
-当前分析将 level-(\ell) correction 的成本设为：
+完整 horizon 成本对应的是标准 independent-level MLMC：
 
 [
-c_\ell=H_\ell-H_{\ell-1}.
+\widehat g
+==========
+
+\sum_\ell
+\frac1{n_\ell}\sum_r
+\Delta G_\ell^{(r)},
 ]
 
-c7 中就是：
+不同 level 使用独立 trajectory pool，每个 (\Delta G_\ell) 样本必须生成到 (H_\ell)。
 
-```python
-clev = diff(hgrid)
-```
+增量成本则要求另一种算法：
 
-但对于标准独立-level MLMC，要获得一条：
+* 先生成大量短 prefix；
+* 随机选择部分 prefix 继续；
+* 各层样本数嵌套；
+* 处理 continuation selection；
+* 包含 level 间 covariance 或 importance weights。
+
+仓库已经承认这个 nested-continuation estimator 尚未建立。
+
+所以当前可接受的结论是：
+
+> **标准 independent-level MLMC 在当前固定五层 hierarchy 下没有带来收益：init 略差，mid 基本持平。**
+
+2.4–2.9 只是说明“如果 prefix 计算可以近乎免费复用，潜在空间可能很大”，不能直接作为上界或证明真实答案在两者之间。
+
+MLMC 能否节省计算，本来就高度依赖 correction variance 与获得该 correction 的实际成本；已有 MLMC 梯度工作也强调必须在相同 expected cost 下评价无偏 estimator。([PubsOnLine][1])
+
+## 还有一个非常重要、尚未做的实验：优化 hierarchy
+
+`c8_corrected.py` 固定使用全部五个 levels：
 
 [
-\Delta G_\ell=G_{H_\ell}-G_{H_{\ell-1}},
+32,64,128,256,320.
 ]
 
-必须从头生成一条 trajectory 到 (H_\ell)。短 horizon 部分虽然随 fine trajectory 一起得到，但这条 correction 样本的实际生成成本仍接近：
+它没有搜索更好的 horizon 子集。
+
+但 hierarchy 本身也是 MLMC 的设计变量。可以选择：
 
 [
-c_\ell\approx H_\ell,
+{320},
+\quad
+{32,320},
+\quad
+{64,320},
+\quad
+{128,320},
+\quad
+{64,128,320},
+\ldots
 ]
 
-而不是 (H_\ell-H_{\ell-1})。
-
-标准 MLMC 的优势依赖于 fine-level correction variance 快速下降，使高成本 fine samples 只需很少；相关理论也明确将每个 level estimator 的完整模拟成本与 correction variance 一起考虑。([PubsOnLine][1])
-
-只有当你设计一种“先生成大量短 rollout，再选择其中一部分继续”的嵌套 continuation estimator 时，增量成本才可能成立。但这时：
-
-* 各 level estimator 不再独立；
-* sample counts 必须满足嵌套关系；
-* 需要计算 level 间 covariance；
-* 不能继续使用简单的 (\sum V_\ell/n_\ell) 公式。
-
-因此当前存在两个方向相反的 bug：
-
-1. factor-(P) 将 MLMC 效率低估约 24 倍；
-2. incremental-cost 将 MLMC 效率高估，因为独立 correction 的真实成本应接近完整 (H_\ell)。
-
-我用结果文件中的平均 level variances 做了一个粗略重算：
-
-* 使用 incremental cost：约 2.4–2.6；
-* 使用完整 horizon cost：init 约 0.7，mid 约 0.9。
-
-这只是 aggregate approximation，不是最终结果，但说明真正答案很可能位于临界区，而不是仓库当前声称的“差十倍”。
-
-## 3. Truncation 的 MSE 也没有放在统一基准上
-
-c7 对 truncation 使用：
+其中只选择 ({320}) 就严格退化为 uniform-full，因此：
 
 [
-\frac1P\sum_j
-\left(
-|b_j|^2+\frac{V_{j,H}}{n_H}
-\right),
+\max_{\mathcal H'}
+E_{\mathrm{comp}}(\mathcal H')
+\ge 1.
 ]
 
-但对 uniform-full 使用的是 batch-average MSE：
+换言之，当前 init 的 0.84 只能说明：
+
+> 使用全部五层是一个不好的 hierarchy。
+
+它不能说明最优 independent MLMC 比 baseline 差。
+
+这里只有五个候选 horizons，包含 320 的非空子集一共只有 16 种。现有 dumps 就可以全部枚举，不需要重新跑 GPU。
+
+我建议对每个子集：
+
+1. 重新定义相邻选中 horizons 之间的 (\Delta G)；
+2. 使用上层完整 horizon 作为 correction 成本；
+3. 做 50–100 次随机 cal/eval split；
+4. 使用 prompt-specific cost (c_{j,\ell})，而不是全局平均成本；
+5. 同时报告 continuous oracle 和可执行的整数 allocation；
+6. 给出 (E_{\mathrm{comp}}) 的 bootstrap CI。
+
+决策标准可以设为：
+
+* 最优 hierarchy 的 CI 下界 (>1.2)：值得继续；
+* 均值在 1.0–1.15：系统开销大概率会吞掉收益；
+* 最优就是 ({320})：independent MLMC 正式 No-Go。
+
+## 当前 MLMC 结果还有两个偏乐观因素
+
+第一，allocation 使用连续 (n_{j,\ell})，没有报告最小、最大和中位 sample count。
+
+如果很多 cell 的 (n_{j,\ell}<1)，它不能直接实现为普通固定 batch。必须：
+
+* 跨多个 step 累积调度；
+* 或随机激活 cell 并做重要性修正；
+* 或设置 (n_{\min})，重新分配预算。
+
+这些都会损失部分 oracle efficiency。
+
+第二，成本目前只是 token horizon：
 
 [
-\frac1{P^2}\sum_j\frac{V_{j,T}}{n_0}.
+c_\ell\approx\mathbb E[\min(T,H_\ell)].
 ]
 
-这是两种不同评价指标：
+真实成本还包括：
 
-### 若评估平均 per-prompt MSE
+* student generation；
+* teacher forward；
+* student forward/backward；
+* 不同 horizon batch 的 padding；
+* 多 level 调度和 kernel launch；
+* 小 batch GPU 利用率下降。
 
-应该都用：
+当 (E_{\mathrm{comp}}\approx1) 时，哪怕额外有 5%–10% 系统开销，也足以让方法变成负收益。因此在 hierarchy search 之后，必须用实际毫秒或 GPU-seconds 重算一次。
 
-[
-\frac1P\sum_j\operatorname{MSE}_j.
-]
+## Truncation 的 5.9–7.3 值得重视，但尚不是训练结果
 
-此时 `mse_full` 不应再额外除以 (P)。
+修正后，truncation 在“逼近 full-horizon 平均梯度”这个指标上的效率非常高：
 
-### 若评估 batch-gradient MSE
+* init：约 7.3；
+* mid：约 5.9。
 
-truncation 的 bias 应该是：
+主要原因是不同 prompt 的 truncation bias vectors 在平均时有较强抵消。
+
+这个结果有两个含义。
+
+一方面，它说明 short-horizon gradient 的**总体方向**可能与 full-horizon batch gradient 很接近，同时成本低得多。这是非常积极的信号。
+
+另一方面，它还需要更严格地处理实际 prompt sampling。当前 batch bias 使用固定 24 个 prompts 的平均：
 
 [
 \left|
-\frac1P\sum_j
-(\mu_{j,H}-\mu_{j,T})
-\right|^2,
+\frac1P\sum_j\delta_j
+\right|^2.
 ]
 
-而不是：
+如果真实训练每一步重新抽取 prompts，还应考虑：
 
 [
-\frac1P\sum_j
-|\mu_{j,H}-\mu_{j,T}|^2.
+\frac1P
+\operatorname{tr}
+\operatorname{Cov}_x[\delta(x)],
 ]
 
-所以当前 truncation 的 0.34–0.36 也没有可比意义。
+即 truncation bias 在 prompt 间的波动。否则固定集合上的方向抵消可能高估真实 minibatch 的稳定性。
 
-## 4. Horizon dump 仍使用了 inclusive RTG
+此外，代码在同一批数据上选择最佳 horizon 并报告结果，也会产生一定 selection optimism。应在 calibration prompts 上选 (H)，在 held-out prompts 上评价。
 
-代码定义：
+不过，外部文献确实已经给出很强的训练证据：POPD 最多报告约 3 倍训练效率提升，TOPD 使用约 10% horizon 仍能匹配完整 OPD；ESR 也报告 early stopping 在多个设置下优于 full rollout；PG-OPD 则根据 prefix compatibility 决定是否继续，报告最高约 2.46 倍加速。([arXiv][2])
 
-[
-G_t=\sum_{k\ge t}c_k
-]
+所以 truncation 的强信号是可信的，只是它更像是在再次指向：
 
-并计算：
+> **OPD 的主要机会是改变 horizon/objective，而不是无偏逼近 full-horizon gradient。**
 
-[
-\sum_tG_t\nabla\log\pi(y_t\mid h_t).
-]
+## 我现在的最终判断
 
-但这里 (c_t) 是在采样 (y_t) 之前、根据 prefix (h_t) 上的 student/teacher distributions 计算的。因此 (y_t) 只能影响 (k>t) 的成本，正确的 causal score term 应该是：
+| 方向                                   | 当前结论                                     |
+| ------------------------------------ | ---------------------------------------- |
+| Prompt-only allocation               | 仍然倾向弱 No-Go；flat baseline 和多次 split 尚未补完 |
+| 固定五层 independent MLMC                | 无收益，约 0.84–1.00                          |
+| hierarchy-optimized independent MLMC | **未决，现有数据即可完成**                          |
+| nested-continuation MLMC             | 理论上可能有空间，但尚未形成正确 estimator               |
+| fixed/adaptive truncation            | 强信号，应该进入真实训练实验                           |
+| 原来的 gradient coupling                | 仍是 No-Go，不受这次反转影响                        |
 
-[
-G_t^+
-=====
+因此我不建议现在宣布：
 
-\sum_{k>t}c_k.
-]
+> MLMC 方向已经反转成 Go。
 
-当前多出的：
+更准确的说法是：
 
-[
-c_t\nabla\log\pi(y_t\mid h_t)
-]
+> **MLMC 的 clean No-Go 被推翻；标准五层 MLMC 当前中性；最优 hierarchy 和 nested continuation 仍有未测试空间。与此同时，truncation 产生了真正强的 offline 信号。**
 
-条件期望为零，因此不会引入 bias，但会增加不必要的方差。
+最合理的下一步只需要两项：
 
-这对 horizon/MLMC 尤其重要，因为它可能夸大晚期 increment variance。仓库将 MLMC 失败归因为“96% variance 位于最后两层”，但从保存的 aggregate 数据看：
+1. 用现有 dumps 枚举所有 16 个 hierarchy 子集，补 repeated split、整数 allocation 和实际 wall-clock cost；
+2. 做固定 GPU-hours 的 Gate T：full-320、fixed-64/128、progressive horizon，以及最优 MLMC hierarchy。
 
-* mid checkpoint 最后两层约占 97%；
+只有 hierarchy-optimized MLMC 在实际成本下达到至少 (1.2)–(1.3)，才值得继续研究无偏 multilevel；否则应把主要精力转向 horizon scheduling、prefix-dependent stopping，或者“短 horizon + 低频、收缩后的 tail correction”这类允许可控偏差的方法。
 
-* init checkpoint 最后两层约占 80%。
-
-mid 的 tail domination 确实很强，但应先去掉这个零均值 score noise，再判断它是否是 OPD 本身的性质。
-
-## 5. Prompt allocation 的结论较可能成立，但实现也需修正
-
-### “uniform” baseline 实际并不 uniform
-
-代码中：
-
-```python
-"uniform": alloc_from_score(np.ones(P), cost, C_base)
-```
-
-而 `alloc_from_score` 会得到：
-
-[
-n_j\propto\sqrt{\frac1{c_j}}.
-]
-
-真正的 uniform-rollout baseline 应该是：
-
-[
-n_j=8
-]
-
-对所有 prompts 相同。
-
-当前 baseline 已经根据 cost 做了重新分配，所以 oracle 相对它的 gain 可能被低估。
-
-### 结果文档抄错了一部分数字
-
-`RESULTS_GATEP.md` 写：
-
-* init / RTG：oracle 9.3%，ratio 12.3×；
-* init / value：oracle 4.8%，ratio 3.6×。
-
-但 JSON 实际是：
-
-* init / RTG：oracle 3.68%，ratio 6.16×；
-
-* init / value：oracle 9.33%，ratio 12.28×。
-
-需要修正文档。
-
-### ceiling 不是 CV 的纯函数
-
-精确的 equal-cost oracle reduction 是：
-
-[
-R^\star
-=======
-
-1-
-\frac{(\mathbb E\sqrt V)^2}{\mathbb E V}.
-]
-
-它不只由：
-
-[
-\operatorname{CV}(V)
-]
-
-决定，还依赖 (V) 的完整分布形状。仓库里的 CV 表格大致对应 log-normal 假设，但没有注明。
-
-不过从目前经验 oracle 只有约 4%–10%、proxy 经常为负来看，**prompt allocation 最终仍很可能是弱 No-Go**。这也与 DynaMO 的适用条件形成合理对比：DynaMO 在 RLVR 中利用不同问题之间明显的 reward/gradient variance heterogeneity，而你们的 OPD gradients 在当前 GSM8K 设置下似乎没有足够广泛的异质性。([arXiv][2])
-
-## 建议的最后一次修正版实验
-
-不要再生成新数据，现有 dumps 足够。
-
-### Gate P 修正
-
-1. baseline 直接设 `n=np.full(P, 8)`；
-2. continuous oracle 先不 rounding：
-   [
-   n_j=C\frac{\sqrt{V_j/c_j}}{\sum_k\sqrt{V_kc_k}};
-   ]
-3. 报告 exact empirical ceiling，而不是用 CV 表；
-4. 做 50–100 次 cal/eval split；
-5. 如果正确 oracle仍低于 15%，正式 Prompt No-Go。
-
-### Gate M 修正
-
-同时跑两个定义清楚的版本。
-
-#### 标准独立-level MLMC
-
-[
-\operatorname{MSE}_{ML}
-=======================
-
-\frac1{P^2}
-\sum_{j,\ell}
-\frac{V_{j,\ell}}{n_{j,\ell}},
-]
-
-[
-\sum_{j,\ell}n_{j,\ell}c_{j,\ell}
-\le C,
-]
-
-其中：
-
-[
-c_{j,\ell}
-==========
-
-\mathbb E[\min(T_j,H_\ell)],
-]
-
-而不是 increment length。
-
-先把 RTG 改成：
-
-[
-G_t^+=\sum_{k>t}c_k.
-]
-
-#### Nested-continuation estimator
-
-若确实希望使用 (H_\ell-H_{\ell-1}) 的增量成本，应单独推导：
-
-* (N_1\ge N_2\ge\cdots\ge N_L)；
-* 从 (N_{\ell-1}) 个 prefixes 中随机继续 (N_\ell) 个；
-* 正确的 telescoping weights；
-* level covariance；
-* continuation selection 必须随机或做 importance correction。
-
-不要把它与 independent-level MLMC 公式混用。
-
-## 最终判断
-
-目前我不会接受仓库中的：
-
-> Multilevel E_comp = 0.09–0.12，约十倍劣于 uniform，因此 clean No-Go。
-
-这个结论来自一个明确的 factor-(P) 错误。按当前假设修正后反而是 2.1–2.8。
-
-但我也不会现在宣布 MLMC Go，因为当前 incremental cost 低估了独立 level correction 的真实成本，而且 RTG 中仍包含额外零均值噪声。**真实结果很可能接近 1，必须按上述统一公式重算。**
-
-至于 horizon truncation，文献已经有非常强的实证信号：TOPD 报告仅使用 10% horizon 仍可匹配 full OPD，POPD 最多约 3× 加速；ESR 和 Prune-OPD 也分别报告短 horizon 或动态 truncation 能保持甚至提高性能。([arXiv][3])
-
-所以这次最合理的状态应是：
-
-| 方向                        | 当前状态                            |
-| ------------------------- | ------------------------------- |
-| Prompt rollout allocation | 大概率弱 No-Go，但需修 uniform baseline |
-| Independent MLMC          | **未决，c7 结论无效**                  |
-| Nested continuation MLMC  | 尚未正确建模                          |
-| Horizon truncation        | 有效概率高，但已有工作拥挤，必须做真实训练           |
-| Joint prompt × horizon    | 在 Prompt 和 MLMC 修正前不能判定         |
-
-这次不建议再扩展实验规模；先修正三处数学实现——factor-(P)、full-level cost、exclusive-future RTG。它们足以在同一批 dumps 上真正决定 MLMC 是 Go 还是 No-Go。
-
-[1]: https://pubsonline.informs.org/doi/pdf/10.1287/opre.1070.0496?utm_source=chatgpt.com "Multilevel Monte Carlo Path Simulation | Operations Research"
-[2]: https://arxiv.org/abs/2602.19208?utm_source=chatgpt.com "How to Allocate, How to Learn? Dynamic Rollout Allocation and Advantage Modulation for Policy Optimization"
-[3]: https://arxiv.org/abs/2605.31490?utm_source=chatgpt.com "Are Full Rollouts Necessary for On-Policy Distillation?"
+[1]: https://pubsonline.informs.org/doi/10.1287/opre.1070.0496 "Multilevel Monte Carlo Path Simulation | Operations Research"
+[2]: https://arxiv.org/abs/2605.31490 "[2605.31490] Are Full Rollouts Necessary for On-Policy Distillation?"
